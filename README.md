@@ -189,7 +189,7 @@ PC のスペックから自動で選びます（`--profile` で変更可）。\
 
 ### 固定しているバージョン
 
-llama.cpp `b12487`（CUDA 12 ビルド）／ Irodori-TTS-Server `ce06beb`（`uv.lock` に従う。既定）・Irodori-TTS v4.1 Small int8（`Aratako/Irodori-TTS-v4.1-Small-Quantized`）／ speech.cpp 版（選択肢）: Irodori-TTS v4.1 Small の GGUF Q8_0（`sakasegawa/Irodori-TTS-v4.1-Small-GGUF` `66fe2cd`、MF 版は `…-MF-GGUF` `9db7da1`）／ aiavatar 0.9.2 ／ fastmcp 4.2.1 ／ ddgs 9.16.1 ／ speech.cpp v0.11.0（`speech-0.11.0-windows-x64-vulkan.zip`、SHA-256 `b64f4981…`）／ Haas-ja v1.0 Q8_0（既定。`sakasegawa/Haas-ja-v1.0-GGUF` `6b965d5`）／ parakeet-tdt_ctc-0.6B-ja Q8_0（選択肢。`sakasegawa/parakeet-tdt_ctc-0.6b-ja-GGUF` `f7cb538`）／ Qwen3-ASR 0.6B・1.7B Q8_0（`sakasegawa/Qwen3-ASR-*-GGUF`）／ faster-whisper 1.2.1（small, CPU int8。Vulkan が使えない PC の予備）／ pystray 0.19.5 ／ pillow 13.0.0 ／ PySide6 6.12.0（Essentials / Addons、Qt WebEngine）／ shiboken6 6.12.0。\
+llama.cpp `b12487`（CUDA 12 ビルド）／ Irodori-TTS-Server `ce06beb`（`uv.lock` に従う。既定）・Irodori-TTS v4.1 Small int8（`Aratako/Irodori-TTS-v4.1-Small-Quantized`）／ speech.cpp 版（選択肢）: Irodori-TTS v4.1 Small の GGUF Q8_0（`sakasegawa/Irodori-TTS-v4.1-Small-GGUF` `66fe2cd`、MF 版は `…-MF-GGUF` `9db7da1`）／ aiavatar 0.9.2 ／ fastmcp 4.2.1 ／ ddgs 9.16.1 ／ speech.cpp v0.18.1（`speech-0.18.1-windows-x64-vulkan.zip`、SHA-256 `aa4221da…`）／ Haas-ja v1.0 Q8_0（既定。`sakasegawa/Haas-ja-v1.0-GGUF` `8cd7a68`）／ parakeet-tdt_ctc-0.6B-ja Q8_0（選択肢。`sakasegawa/parakeet-tdt_ctc-0.6b-ja-GGUF` `a9bbd06`）／ Qwen3-ASR 0.6B・1.7B Q8_0（`sakasegawa/Qwen3-ASR-*-GGUF`）／ faster-whisper 1.2.1（small, CPU int8。Vulkan が使えない PC の予備）／ pystray 0.19.5 ／ pillow 13.0.0 ／ PySide6 6.12.0（Essentials / Addons、Qt WebEngine）／ shiboken6 6.12.0。\
 依存のバージョンは `app/requirements.txt` と `stt/requirements.txt` で固定しています。
 
 ## 音声認識（STT）
@@ -199,7 +199,7 @@ Python も CUDA も使わず、**Vulkan**（NVIDIA・AMD・Intel の GPU のド�
 CPU でも動きます。\
 従来の faster-whisper（Whisper small、CPU）は、Vulkan が使えない PC のための予備として残しています。
 
-- 導入: `setup.bat` が、公式のリリース `speech-0.11.0-windows-x64-vulkan.zip`（約 30MB）を `stt\speechcpp\` に展開します。\
+- 導入: `setup.bat` が、公式のリリース `speech-0.18.1-windows-x64-vulkan.zip`（約 21MB）を `stt\speechcpp\` に展開します。\
   公式の `install.ps1` は PATH を書き換えるので使いません。\
   zip は、リリースの `SHA256SUMS` と、`stt_engine.py` に固定した SHA-256 の**両方に一致したとき**だけ展開します。\
   認識モデルの GGUF は `hf download` で `models\stt\` に取得し、固定したコミットの SHA-256 も検証します（一致しなければ削除してやり直します）。
