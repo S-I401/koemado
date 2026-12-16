@@ -26,19 +26,19 @@ ENV_NO_VULKAN = "KOEMADO_SIMULATE_NO_VULKAN"
 
 # ---- speech.cpp（動作確認した版。公式の install.ps1 は PATH を変えるので使わない）----
 SPEECHCPP = {
-    "version": "0.11.0",
-    "asset": "speech-0.11.0-windows-x64-vulkan.zip",
-    "url": "https://github.com/nyosegawa/speech.cpp/releases/download/v0.11.0/speech-0.11.0-windows-x64-vulkan.zip",
-    "sums_url": "https://github.com/nyosegawa/speech.cpp/releases/download/v0.11.0/SHA256SUMS",
+    "version": "0.18.1",
+    "asset": "speech-0.18.1-windows-x64-vulkan.zip",
+    "url": "https://github.com/nyosegawa/speech.cpp/releases/download/v0.18.1/speech-0.18.1-windows-x64-vulkan.zip",
+    "sums_url": "https://github.com/nyosegawa/speech.cpp/releases/download/v0.18.1/SHA256SUMS",
     # リリースの SHA256SUMS と同じ値（コードにも固定する。SHA256SUMS の改ざんにも気づけるように、両方を照合する）
-    "sha256": "b64f498179fc46d08149317eaea9fe6f24e6fa0cd194557b374c97e76ccc9c67",
-    "size_bytes": 29718214,
-    "disk_bytes": 89 * 1024 * 1024,        # 展開後（speech.exe・speech.dll・speech.h・speech.lib。92,846,040 バイト）の実測
+    "sha256": "aa4221da68a04693195ee534a5370d54c0a5564728d98b71d80e46a391bf3695",
+    "size_bytes": 21032433,
+    "disk_bytes": 59 * 1024 * 1024,        # 展開後（speech.exe・speech.dll・speech.h・speech.lib と、ggml-*.dll の 12 個。16 ファイル、61,417,973 バイト）の実測
     "license": "MIT",
     "home": "https://github.com/nyosegawa/speech.cpp",
 }
 
-# ---- 認識モデル（speech.cpp の v0.11.0 のカタログと同じ。Q8_0。revision / sha256 は speech models --json の値）----
+# ---- 認識モデル（speech.cpp の v0.18.1 のカタログと同じ。Q8_0。revision / sha256 は speech models --json の値）----
 # id: speech serve の /v1/models が返す id（カタログの名前とは違い、GGUF が持つモデル名 general.name）。
 # cer: 既定は Common Voice 8.0 日本語の test（4,483 発話）の CER（speech.cpp の docs による。Q8_0）。haas-ja は、Common Voice 26.0 で学習していて
 #   CV8 の数字が公表されていないので、FLEURS 日本語 test（650 発話）の値を、データセット名つきで入れている（CV8 の値と並べて比べないこと）。
@@ -48,7 +48,7 @@ MODELS = {
         "id": "parakeet-tdt_ctc-0.6b-ja",
         "label": "parakeet-ja（速い・かな書きになりやすい）",
         "short": "parakeet-tdt_ctc-0.6b-ja",
-        "repo": "sakasegawa/parakeet-tdt_ctc-0.6b-ja-GGUF", "revision": "f7cb5387e1e76385456b7a792054565ecf177417",
+        "repo": "sakasegawa/parakeet-tdt_ctc-0.6b-ja-GGUF", "revision": "a9bbd064d7bfb57804f5a919bb0446292e600e0d",
         "file": "parakeet-tdt_ctc-0.6B-ja-Q8_0.gguf", "size_bytes": 661012416,
         "sha256": "6ff90c5240f0778dfb44816916eb3c8e634645e120170d6ae43c0f50a11d79d0",
         "hint": False, "hint_kind": None, "cer": "7.9%", "cer_set": "Common Voice 8.0",
@@ -58,7 +58,7 @@ MODELS = {
         "id": "Haas-ja-v1.0",
         "label": "haas-ja（高精度・日本語専用・固有名詞のキーワード可・既定）",
         "short": "Haas-ja v1.0",
-        "repo": "sakasegawa/Haas-ja-v1.0-GGUF", "revision": "6b965d5007ba780585de51549d57a8c1c0d67c7e",
+        "repo": "sakasegawa/Haas-ja-v1.0-GGUF", "revision": "8cd7a68b89e6e602a8dbad980d0e048cdd998169",
         "file": "Haas-616M-ja-v1.0-Q8_0.gguf", "size_bytes": 656381472,
         "sha256": "cd5f60b2f1c411404b83fca4a65e3ce30a26d9e951b6a346529e65f22758afeb",
         "hint": True, "hint_kind": "keywords", "cer": "4.39%", "cer_set": "FLEURS ja",
@@ -68,7 +68,7 @@ MODELS = {
         "id": "Qwen3-ASR-0.6B",
         "label": "qwen3-asr-0.6b（軽い）",
         "short": "Qwen3-ASR 0.6B",
-        "repo": "sakasegawa/Qwen3-ASR-0.6B-GGUF", "revision": "ee78f8709547f39bea3b924a16c72403826cac92",
+        "repo": "sakasegawa/Qwen3-ASR-0.6B-GGUF", "revision": "e6744a19008a6296a361d58868077101e85d210b",
         "file": "Qwen3-ASR-0.6B-Q8_0.gguf", "size_bytes": 841502336,
         "sha256": "416e10c15b4a3d9002bd337d18fc450233fdf68502b6e10d1379d2789838afd0",
         "hint": True, "hint_kind": "prompt", "cer": "11.9%", "cer_set": "Common Voice 8.0",
@@ -78,7 +78,7 @@ MODELS = {
         "id": "Qwen3-ASR-1.7B",
         "label": "qwen3-asr-1.7b（高精度・固有名詞のヒント可）",
         "short": "Qwen3-ASR 1.7B",
-        "repo": "sakasegawa/Qwen3-ASR-1.7B-GGUF", "revision": "81e2423d24073cdeeccb5951df16accc89e075a2",
+        "repo": "sakasegawa/Qwen3-ASR-1.7B-GGUF", "revision": "0403ffb5f8dd48f1e8b8dfc21544a9f4ae98dee5",
         "file": "Qwen3-ASR-1.7B-Q8_0.gguf", "size_bytes": 2176109216,
         "sha256": "5f219b78a1d9c3b9e97da27708b36f8a0bc1bfc1650b541c0a6dbaf87c9a62d0",
         "hint": True, "hint_kind": "prompt", "cer": "9.5%", "cer_set": "Common Voice 8.0",
