@@ -153,7 +153,7 @@ If there is not enough free disk space, it drops one level.
 
 ### Pinned versions
 
-llama.cpp `b12487` (CUDA 12 build) / Irodori-TTS-Server `ce06beb` (follows `uv.lock`; default) and Irodori-TTS v4.1 Small int8 (`Aratako/Irodori-TTS-v4.1-Small-Quantized`) / speech.cpp version (optional): Irodori-TTS v4.1 Small GGUF Q8_0 (`sakasegawa/Irodori-TTS-v4.1-Small-GGUF` `66fe2cd`; the MF one is `...-MF-GGUF` `9db7da1`) / aiavatar 0.9.2 / fastmcp 4.2.1 / ddgs 9.16.1 / speech.cpp v0.19.0 (`speech-0.19.0-windows-x64-vulkan.zip`, SHA-256 `b9f5b6f2...`) / Haas-ja v1.0 Q8_0 (default; `sakasegawa/Haas-ja-v1.0-GGUF` `8cd7a68`) / parakeet-tdt_ctc-0.6B-ja Q8_0 (optional; `sakasegawa/parakeet-tdt_ctc-0.6b-ja-GGUF` `a9bbd06`) / Qwen3-ASR 0.6B and 1.7B Q8_0 (`sakasegawa/Qwen3-ASR-*-GGUF`) / faster-whisper 1.2.1 (small, CPU int8; fallback for PCs without Vulkan) / pystray 0.19.5 / pillow 13.0.0 / PySide6 6.12.0 (Essentials / Addons; Qt WebEngine) / shiboken6 6.12.0. Dependency versions are pinned in `app/requirements.txt` and `stt/requirements.txt`.
+llama.cpp `b12487` (CUDA 12 build) / Irodori-TTS-Server `ce06beb` (follows `uv.lock`; default) and Irodori-TTS v4.1 Small int8 (`Aratako/Irodori-TTS-v4.1-Small-Quantized`) / speech.cpp version (optional): Irodori-TTS v4.1 Small GGUF Q8_0 (`sakasegawa/Irodori-TTS-v4.1-Small-GGUF` `66fe2cd`; the MF one is `...-MF-GGUF` `9db7da1`) / aiavatar 0.9.2 / fastmcp 4.2.1 / ddgs 9.16.1 / speech.cpp v0.19.0 (`speech-0.19.0-windows-x64-vulkan.zip`, SHA-256 `b9f5b6f2...`) / Haas-ja v1.0 Q8_0 (default; `sakasegawa/Haas-ja-v1.0-GGUF` `8cd7a68`) / parakeet-tdt_ctc-0.6B-ja Q8_0 (optional; `sakasegawa/parakeet-tdt_ctc-0.6b-ja-GGUF` `a9bbd06`) / Qwen3-ASR 0.6B and 1.7B Q8_0 (`sakasegawa/Qwen3-ASR-*-GGUF`) / faster-whisper 1.2.1 (small, CPU int8; fallback for PCs without Vulkan) / Haas-ja v1.0 Ternary (optional; `StudioYebisu-ship-it/Haas-ja-v1.0-Ternary` `ca52457`, PyTorch `2.16.0+cpu`) / pystray 0.19.5 / pillow 13.0.0 / PySide6 6.12.0 (Essentials / Addons; Qt WebEngine) / shiboken6 6.12.0. Dependency versions are pinned in `app/requirements.txt`, `stt/requirements.txt` and `stt/haas_requirements.txt`.
 
 ## Speech recognition (STT)
 
@@ -180,6 +180,7 @@ The old faster-whisper (Whisper small, CPU) stays as a fallback for PCs where Vu
 | `qwen3-asr-0.6b` | [Qwen3-ASR 0.6B](https://huggingface.co/sakasegawa/Qwen3-ASR-0.6B-GGUF) (`Qwen3-ASR-0.6B-Q8_0.gguf`) | 842 MB | 11.9% | Light, writes kanji. Accepts hints for proper nouns | Apache-2.0 |
 | `qwen3-asr-1.7b` | [Qwen3-ASR 1.7B](https://huggingface.co/sakasegawa/Qwen3-ASR-1.7B-GGUF) (`Qwen3-ASR-1.7B-Q8_0.gguf`) | 2.18 GB | 9.5% | Most accurate. Accepts hints. Uses 2.3 GB of VRAM | Apache-2.0 |
 | faster-whisper small | [Systran/faster-whisper-small](https://huggingface.co/Systran/faster-whisper-small) | about 0.5 GB | - | The old engine. CPU. Fallback when Vulkan is missing | MIT |
+| engine `haas-ternary` | [Haas-ja v1.0 Ternary](https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary) (`haas-ja-ternary.safetensors`; an unofficial ternary compression) | 175 MB (+ about 0.7 GB for the CPU build of PyTorch) | 5.68% (**FLEURS**; the author's figure) | Its own format, which speech.cpp cannot run, so it runs on PyTorch (CPU); no GPU. More errors than `haas-ja`. No frequently used words. Selectable only after `setup.bat --stt-haas-ternary` (see "Haas-ja Ternary" below) | Apache-2.0 |
 
 CER is the value speech.cpp publishes (Q8_0), and **`haas-ja` alone uses a different dataset**:
 `parakeet-ja` and `qwen3-asr` are on the Common Voice 8.0 Japanese test set (4,483 utterances), `haas-ja` on the FLEURS Japanese test set (650 utterances), because Haas was trained on Common Voice 26.0 and no Common Voice 8.0 figure is published.
@@ -188,6 +189,19 @@ The default `haas-ja` is installed by `setup.bat`. The other models, such as `pa
 A PC set up when `parakeet-ja` was the default has only `parakeet-ja`.
 If you update without having chosen a model in the settings, the app keeps running on the installed `parakeet-ja` until `haas-ja` is present (the admin screen shows the reason). Running `setup.bat` again downloads `haas-ja` and switches over. If you have chosen a model in the settings, that choice is kept.
 The GGUF files were converted by speech.cpp's author (sakasegawa); the repositories and file names are linked above and the commits are pinned in `stt_engine.py`.
+
+### Haas-ja Ternary (PyTorch, CPU; optional)
+
+[StudioYebisu-ship-it/Haas-ja-v1.0-Ternary](https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary) is an **unofficial** compression of Haas-ja v1.0's weights to three values (-1, 0, 1 with scales); it is not affiliated with Third Intelligence (Apache-2.0).
+The weights are only 166 MiB, but they are in their own safetensors layout with the tokenizer inside, which speech.cpp cannot run (there is no GGUF).
+So the app runs the repository's own inference code (`haas.py` and `packing.py`) on the CPU build of PyTorch, in a small server (`stt/haas_server.py`, OpenAI-compatible `/v1/audio/transcriptions`), as the STT engine `haas-ternary`.
+
+- Install: **`setup.bat --stt-haas-ternary`** (works together with the other options). It puts the CPU build of PyTorch (`torch==2.16.0+cpu`) and its dependencies (pinned in `stt/haas_requirements.txt`) in `stt\haas\.venv`, and fetches the weights, `haas.py`, `packing.py` and `LICENSE` at a pinned revision (`ca52457`) into `models\stt\haas-ja-ternary\` (about 0.3 GB to download, 0.9 GB on disk).
+  `haas.py` and `packing.py` are third-party code, so their **SHA-256 is checked both when they are fetched and when the server starts** (`stt_engine.HAAS_TERNARY`); on a mismatch they are not run.
+- Switching: choose "Haas-ja Ternary" as the engine in the settings screen's "Speech recognition" tab and press "Save and apply" (only STT restarts). It is **never chosen automatically**, and it cannot be chosen on a PC where it is not installed (if only the setting is there, STT runs as on "auto" and shows why).
+- Speed and memory: it runs on the CPU (no GPU, no VRAM). On a Core 7 240H (FP32) it loaded in 1 to 1.5 s and recognized 3 to 5 s utterances in 0.2 to 0.5 s. CPUs with AVX-512 BF16 or AMX run it in BF16, others in FP32; the model takes about 2.3 GiB of RAM (about 1.2 GiB in BF16).
+- Accuracy: the author's figure on FLEURS Japanese test (650 utterances) is a CER of 5.68% (4.16% for the original Haas-ja v1.0 and 4.39% for speech.cpp's `haas-ja` Q8_0, on the same dataset). It makes **more errors than `haas-ja`** and cannot take frequently used words (`keywords`).
+- When to use it: to save disk space. On a PC with Vulkan, speech.cpp's `haas-ja` (the default) is usually more accurate (it also runs on the CPU in 0.3 to 1 s).
 
 ### Comparison
 
@@ -752,7 +766,7 @@ For example, on a PC with 8 GB VRAM and 32 GB RAM the hardware limit is about 24
 
 Settings are stored in `config/settings.json` (voice, LLM) and `characters/` (characters). `.env` (`app/.env`) holds only low-level values such as ports and is rebuilt by `start.bat`.
 
-**Speech recognition**: engine (auto / speech.cpp / faster-whisper), model (parakeet-ja / haas-ja / qwen3-asr-0.6b / qwen3-asr-1.7b), device (auto / GPU / CPU) and frequently used words (for qwen3-asr and haas-ja). A model that is not downloaded yet is fetched after you confirm its size, and only the STT restarts. See the "Speech recognition (STT)" section.
+**Speech recognition**: engine (auto / speech.cpp / faster-whisper / Haas-ja Ternary), model (parakeet-ja / haas-ja / qwen3-asr-0.6b / qwen3-asr-1.7b), device (auto / GPU / CPU) and frequently used words (for qwen3-asr and haas-ja). A model that is not downloaded yet is fetched after you confirm its size, and only the STT restarts. See the "Speech recognition (STT)" section.
 
 ## Expression and lip-sync assets
 
@@ -901,6 +915,8 @@ The bundled voice (`voices/mio_bright`) was made with Voice Design using a text 
 | [parakeet-tdt_ctc-0.6b-ja](https://huggingface.co/nvidia/parakeet-tdt_ctc-0.6b-ja) (GGUF: sakasegawa) | STT model (optional) | **CC-BY-4.0 (c) NVIDIA; attribution required** |
 | [Haas-ja v1.0](https://huggingface.co/third-intelligence/Haas-ja-v1.0) (GGUF: sakasegawa) | STT model (default) | Apache-2.0 (c) Third Intelligence |
 | [Qwen3-ASR](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) 0.6B / 1.7B (GGUF: sakasegawa) | STT model (optional) | Apache-2.0 |
+| [Haas-ja v1.0 Ternary](https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary) (StudioYebisu-ship-it; an unofficial ternary compression) with its `haas.py` and `packing.py` | STT model (optional; engine `haas-ternary`) | Apache-2.0 |
+| [PyTorch](https://pytorch.org/) (CPU build) | Runs Haas-ja Ternary (optional) | BSD-3-Clause |
 | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (Whisper small) | STT (fallback for PCs without Vulkan) | MIT |
 | [silero-vad](https://github.com/snakers4/silero-vad) | Voice activity detection | MIT |
 | [PyTorch](https://pytorch.org/) | Running the TTS | BSD-3-Clause |

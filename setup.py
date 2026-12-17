@@ -96,6 +96,7 @@ SIZE_LABELS = {
     "stt_asr": "STT のモデル（" + stt_engine.MODELS[stt_engine.DEFAULT_MODEL]["short"] + " Q8_0）",
     "stt_env": "STT の実行環境（faster-whisper）",
     "stt_model": "STT のモデル（Whisper small）",
+    "stt_haas": "STT: Haas-ja Ternary（PyTorch の CPU 版と、重み 166MB。--stt-haas-ternary のとき）",
     "app_env": "AIAvatarKit の実行環境（デスクトップのキャラ用の Qt WebEngine を含む）",
     "ui": "ブラウザ UI",
     "sample_images": "サンプルキャラの画像（AIAvatarKit の公式サンプルから取得）",
@@ -110,6 +111,7 @@ SIZES_GB = {
     "stt_asr": (0.61, 0.61),     # 既定モデル（haas-ja）656,381,472 バイト
     "stt_env": (0.1, 0.3),
     "stt_model": (0.5, 0.5),
+    "stt_haas": (0.35, 0.9),     # PyTorch の CPU 版と依存（環境の実測 約 0.7GB）+ 重み 174,627,045 バイト
     "app_env": (0.7, 1.9),       # Python 3.12 + fastmcp・ddgs などを含む。PySide6（Qt WebEngine）が約 0.3GB / 0.7GB
     "ui": (0.04, 0.05),
     "sample_images": (0.04, 0.002),   # UI と同じアーカイブを使うので、UI も未導入のときはダウンロードを数えない
@@ -357,18 +359,19 @@ def sample_images_done(install: Path) -> bool:
 
 
 # 音声認識の導入方針。auto = Vulkan が使えれば speech.cpp、使えなければ faster-whisper。both = 両方（設定画面で切り替えて試せる）
-STT_PLAN = {"mode": "speechcpp"}
+# haas = Haas-ja Ternary（PyTorch・CPU）も入れるか（--stt-haas-ternary。mode とは別に、追加で入れる）
+STT_PLAN = {"mode": "speechcpp", "haas": False}
 # 音声合成の導入方針。auto = python（既定）。speechcpp = speech.cpp の Irodori-TTS（Vulkan が使えるとき）。both = 両方（設定画面で切り替えられる）
 TTS_PLAN = {"mode": "python"}
 STT_KEYS = {"speechcpp": ("speechcpp", "stt_asr"), "faster-whisper": ("stt_env", "stt_model"),
             "both": ("speechcpp", "stt_asr", "stt_env", "stt_model")}
 TTS_KEYS = {"speechcpp": ("speechcpp", "tts_gguf"), "python": ("tts_env", "tts_models"),
             "both": ("speechcpp", "tts_gguf", "tts_env", "tts_models")}
-OPTIONAL_KEYS = ("speechcpp", "stt_asr", "stt_env", "stt_model", "tts_gguf", "tts_env", "tts_models")
+OPTIONAL_KEYS = ("speechcpp", "stt_asr", "stt_env", "stt_model", "stt_haas", "tts_gguf", "tts_env", "tts_models")
 
 
 def needed_keys() -> set:
-    return set(STT_KEYS[STT_PLAN["mode"]]) | set(TTS_KEYS[TTS_PLAN["mode"]])
+    return set(STT_KEYS[STT_PLAN["mode"]]) | set(TTS_KEYS[TTS_PLAN["mode"]]) | ({"stt_haas"} if STT_PLAN.get("haas") else set())
 
 
 def speechcpp_done(install: Path) -> bool:
@@ -407,7 +410,7 @@ def tts_summary() -> str:
 def stt_summary() -> str:
     m = {"speechcpp": "speech.cpp（Vulkan。GPU か CPU）+ " + stt_engine.MODELS[stt_engine.DEFAULT_MODEL]["short"],
          "faster-whisper": "faster-whisper small（CPU）", "both": "speech.cpp + faster-whisper（切り替え可）"}
-    return m[STT_PLAN["mode"]]
+    return m[STT_PLAN["mode"]] + (" + Haas-ja Ternary（PyTorch・CPU。設定画面で切り替え）" if STT_PLAN.get("haas") else "")
 
 
 def component_state(install: Path, name: str) -> bool:
@@ -421,6 +424,7 @@ def component_state(install: Path, name: str) -> bool:
         "stt_asr": stt_engine.model_present(install, stt_engine.DEFAULT_MODEL),
         "stt_env": (install / "stt" / ".venv" / ".setup_ok").exists(),
         "stt_model": (install / "hf-home" / ".stt_prefetched").exists(),
+        "stt_haas": stt_engine.haas_installed(install),
         "app_env": (install / "app" / ".venv" / ".setup_ok").exists(),
         "ui": (install / "app" / "html" / ".portable_overlay").exists(),
         "sample_images": sample_images_done(install),
@@ -1079,6 +1083,43 @@ class Installer:
             run([stt / ".venv" / "Scripts" / "python.exe", "-c", code], env=self.env)
             pre.write_text("ok")
 
+    def install_haas_ternary(self):
+        """Haas-ja v1.0 Ternary（engine = haas-ternary）: PyTorch（CPU 版）の環境（stt\\haas\\.venv）と、固定した revision の
+        重み・haas.py・packing.py・LICENSE（models\\stt\\haas-ja-ternary）。haas.py・packing.py は第三者のコードなので、SHA-256 を照合する"""
+        pin = stt_engine.HAAS_TERNARY
+        stt = self.root / "stt"
+        venv = stt / "haas" / ".venv"
+        py = venv / "Scripts" / "python.exe"
+        req = stt / "haas_requirements.txt"
+        digest = hashlib.sha256(req.read_bytes() + pin["torch"].encode()).hexdigest()
+        marker = venv / ".setup_ok"
+        if not (marker.exists() and marker.read_text().strip() == digest):
+            say(f"\n[STT] Haas-ja Ternary の環境を作ります（PyTorch の CPU 版 {pin['torch']}。約 0.7GB）。")
+            self.uv_run(["venv", venv, "--python", PINNED["python"], "--allow-existing"])
+            self.uv_run(["pip", "install", "--python", py, "-r", req])
+            # PyTorch の依存（sympy・networkx など）は haas_requirements.txt で固定しているので、torch だけを CPU 版の配布元から入れる
+            self.uv_run(["pip", "install", "--python", py, "--no-deps", "--index-url", pin["torch_index"], pin["torch"]])
+            marker.write_text(digest)
+        else:
+            say("\n[STT] Haas-ja Ternary の環境は導入済み")
+        d = stt_engine.haas_dir(self.root)
+        todo = [f for f in pin["files"] if not ((d / f["path"]).is_file() and sha256_file(d / f["path"]) == f["sha256"])]
+        if todo:
+            say(f"[STT] {pin['repo']}（revision {pin['revision'][:7]}、{pin['license']}。非公式の三値圧縮）から "
+                f"{', '.join(f['path'] for f in todo)} をダウンロードします。")
+            d.mkdir(parents=True, exist_ok=True)
+            self.run_download(pin["repo"], todo, d, "Haas-ja Ternary", revision=pin["revision"])
+            for f in todo:
+                got = sha256_file(d / f["path"])
+                if got != f["sha256"]:
+                    (d / f["path"]).unlink(missing_ok=True)
+                    die(f"{f['path']} の SHA-256 が一致しません（{got}）。ファイルを削除しました。もう一度 setup.bat を実行してください。")
+            say("  SHA-256 の検証: 一致")
+        else:
+            say("[STT] Haas-ja Ternary のモデルは導入済み")
+        # 動作確認: サーバーのモジュールを読み込む（SHA-256 の照合とモデルの読み込みまで。待ち受けはしない）
+        run([py, "-c", "import haas_server; print('ok')"], cwd=stt, env={**self.env, "HAAS_DIR": str(d), "STT_CPU_THREADS": "4"})
+
     # ---- AIAvatarKit ----
     def install_app(self):
         app = self.root / "app"
@@ -1471,6 +1512,9 @@ def main():
     ap.add_argument("--llm-api-key", default="", help="external のときの API キー（任意。config/settings.json に保存される）")
     ap.add_argument("--stt", choices=["auto", "speechcpp", "faster-whisper", "both"], default="auto",
                     help="音声認識: auto=speech.cpp（Vulkan が使えない PC では faster-whisper）/ speechcpp / faster-whisper（従来。CPU）/ both=両方（設定画面で切り替えられる）")
+    ap.add_argument("--stt-haas-ternary", action="store_true",
+                    help="音声認識の選択肢として Haas-ja v1.0 Ternary（非公式の三値圧縮。重み 166MB、PyTorch の CPU 版で動く。約 0.9GB）も入れる。"
+                         "設定画面の「音声認識」でエンジンを切り替えて使う（自動では選ばれない）")
     ap.add_argument("--tts", choices=["auto", "speechcpp", "python", "both"], default="auto",
                     help="音声合成: auto=python（既定。Python 版 Irodori-TTS-Server、PyTorch、約 5GB）/ speechcpp（speech.cpp の Irodori-TTS。Vulkan。速く VRAM が少ない）/ both=両方（設定画面で切り替えられる）")
     ap.add_argument("--display", choices=["mascot", "browser", "both", "ask"], default=None,
@@ -1486,6 +1530,7 @@ def main():
     args.llm_explicit = bool(args.llm) or bool(args.model)
     args.hf_token, args.hf_save = "", False
     STT_PLAN["mode"], stt_note = decide_stt(args.stt, hw)
+    STT_PLAN["haas"] = bool(args.stt_haas_ternary)
     if stt_note:
         say(f"\n※ 音声認識: {stt_note}")
     TTS_PLAN["mode"], tts_note = decide_tts(args.tts, hw)
@@ -1581,6 +1626,8 @@ def main():
     if kind == "strata":
         inst.clone_strata()
     inst.install_stt()
+    if STT_PLAN.get("haas"):
+        inst.install_haas_ternary()
     inst.install_app()
     inst.install_tts()
     inst.write_config(initial_settings(args, name, choice))

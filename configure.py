@@ -330,12 +330,16 @@ def menu_stt():
     s = ss.load_settings(ROOT)
     st = s["stt"]
     ok, why = stt_engine.speechcpp_usable(ROOT)
-    print(f"\n音声認識: speech.cpp は{'使えます' if ok else '使えません（' + why + '）'} / faster-whisper は{'導入済み' if stt_engine.fw_installed(ROOT) else '未導入'}")
+    print(f"\n音声認識: speech.cpp は{'使えます' if ok else '使えません（' + why + '）'} / faster-whisper は{'導入済み' if stt_engine.fw_installed(ROOT) else '未導入'}"
+          f" / Haas-ja Ternary は{'導入済み' if stt_engine.haas_installed(ROOT) else '未導入（setup.bat --stt-haas-ternary で入ります）'}")
     patch = {}
     eng = pick(f"エンジン（いまは「{st['engine']}」）", list(stt_engine.ENGINES.items()))
+    if eng == "haas-ternary" and not stt_engine.haas_installed(ROOT):
+        print("Haas-ja Ternary は導入されていません。setup.bat --stt-haas-ternary を実行してから選んでください。")
+        eng = None
     if eng:
         patch["engine"] = eng
-    if (eng or st["engine"]) != "faster-whisper":
+    if (eng or st["engine"]) not in ("faster-whisper", "haas-ternary"):
         key = pick(f"speech.cpp のモデル（いまは「{st['model']}」）", [(k, f"{m['label']} ・ {m['size_bytes'] / 1e6:.0f}MB ・ CER {m['cer']}（{m['cer_set']}） ・ {'取得済み' if stt_engine.model_present(ROOT, k) else '未取得'} ・ {m['license']}") for k, m in stt_engine.MODELS.items()])
         if key:
             patch["model"] = key

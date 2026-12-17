@@ -323,6 +323,7 @@ td, th { border-bottom: 1px solid var(--line); padding: 4px 8px; text-align: lef
         <option value="auto">自動（speech.cpp が使えれば speech.cpp、使えなければ faster-whisper）</option>
         <option value="speechcpp">speech.cpp（Vulkan。既定）</option>
         <option value="faster-whisper">faster-whisper（従来。CPU）</option>
+        <option value="haas-ternary">Haas-ja Ternary（PyTorch・CPU。setup.bat --stt-haas-ternary で導入）</option>
       </select></div>
     <div><label>デバイス（speech.cpp のとき）</label>
       <select id="sttDevice"><option value="auto">自動（この PC のプロファイルの既定）</option><option value="gpu">GPU（Vulkan）</option><option value="cpu">CPU</option></select></div>
@@ -1485,14 +1486,14 @@ $("ttsSave").onclick = () => saveTts();
 
 /* ---------------- 音声認識 ---------------- */
 let ST = null;
-const ENGINE_NAMES = { speechcpp: "speech.cpp", "faster-whisper": "faster-whisper" };
+const ENGINE_NAMES = { speechcpp: "speech.cpp", "faster-whisper": "faster-whisper", "haas-ternary": "Haas-ja Ternary（PyTorch）" };
 function fmtMB(b) { return (b / 1e6).toFixed(0) + " MB"; }
 async function loadStt() {
   ST = await api("/stt");
   const e = ST.effective, s = ST.settings;
   $("sttEngine").value = s.engine; $("sttDevice").value = s.device; $("sttHints").value = s.hints || "";
   const dev = e.engine === "speechcpp" ? `デバイス: ${e.device === "gpu" ? "GPU（" + esc((ST.devices || []).find((d) => d.name === e.device_name)?.description?.trim() || e.device_name) + "）" : "CPU"}` : "CPU";
-  $("sttNow").innerHTML = `<div class="msg ${ST.healthy ? "ok" : "warn"}">いまの音声認識: <strong>${esc(ENGINE_NAMES[e.engine])}</strong>${e.engine === "speechcpp" ? "（" + esc(ST.models.find((m) => m.key === e.model).short) + "）" : "（Whisper small）"} ・ ${dev} ・ ${ST.healthy ? "起動中" : "停止中（または再起動中）"}</div>`;
+  $("sttNow").innerHTML = `<div class="msg ${ST.healthy ? "ok" : "warn"}">いまの音声認識: <strong>${esc(ENGINE_NAMES[e.engine])}</strong>${e.engine === "speechcpp" ? "（" + esc(ST.models.find((m) => m.key === e.model).short) + "）" : e.engine === "haas-ternary" ? "" : "（Whisper small）"} ・ ${dev} ・ ${ST.healthy ? "起動中" : "停止中（または再起動中）"}</div>`;
   const warns = [];
   if (e.fallback) warns.push(`<div class="msg warn">${esc(e.fallback)}</div>`);
   if (!ST.vulkan.ok) warns.push(`<div class="msg warn">${esc(ST.vulkan.why)}</div>`);
@@ -1500,6 +1501,7 @@ async function loadStt() {
   if (!ST.faster_whisper_installed) warns.push('<div class="msg info">faster-whisper は導入されていません（選べるようにするには、setup.bat --stt both を実行します）。</div>');
   $("sttWarn").innerHTML = warns.join("");
   $("sttEngine").querySelector('option[value="faster-whisper"]').disabled = !ST.faster_whisper_installed;
+  $("sttEngine").querySelector('option[value="haas-ternary"]').disabled = !ST.haas_ternary.installed;
   $("sttModels").innerHTML = ST.models.map((m) => `
     <label class="card ${m.key === s.model ? "sel" : ""}" style="display:block;color:var(--text);margin:6px 0;cursor:pointer">
       <input type="radio" name="sttModel" value="${m.key}" ${m.key === s.model ? "checked" : ""}> <span class="title">${esc(m.label)}</span>
@@ -1508,17 +1510,19 @@ async function loadStt() {
   document.querySelectorAll("input[name=sttModel]").forEach((r) => r.onchange = updateSttForm);
   $("sttEngine").onchange = updateSttForm; $("sttDevice").onchange = updateSttForm;
   $("sttTable").innerHTML = "<tr><th>モデル</th><th>CER</th><th>大きさ</th><th>ライセンス</th><th>特徴</th></tr>" + ST.models.map((m) => `<tr><td>${esc(m.short)}</td><td>${esc(m.cer)}<br><span class="note">${esc(m.cer_set)}</span></td><td>${fmtMB(m.size_bytes)}</td><td>${esc(m.license)}</td><td>${m.key === "parakeet-ja" ? "速い。かな書きになりやすい" : m.key === "haas-ja" ? "既定。日本語専用。句読点つきで、parakeet-ja より正確（FLEURS）。このアプリの合成音声でも、parakeet-ja より速く正確。キーワード（読みも指定可）を渡せる。VRAM は parakeet とほぼ同じ" : m.key === "qwen3-asr-0.6b" ? "軽く、漢字で書ける。ヒント可" : "最も正確。ヒント可。VRAM 8GB 級では CPU 向き"}</td></tr>`).join("")
-    + "<tr><td>faster-whisper small</td><td colspan=\"2\">（従来。CPU）</td><td>MIT</td><td>speech.cpp が使えない PC の予備</td></tr>";
+    + "<tr><td>faster-whisper small</td><td colspan=\"2\">（従来。CPU）</td><td>MIT</td><td>speech.cpp が使えない PC の予備</td></tr>"
+    + `<tr><td>${esc(ST.haas_ternary.short)}<br><span class="note">エンジン「Haas-ja Ternary」</span></td><td>${esc(ST.haas_ternary.cer)}<br><span class="note">${esc(ST.haas_ternary.cer_set)}</span></td><td>${fmtMB(ST.haas_ternary.size_bytes)}</td><td>${esc(ST.haas_ternary.license)}</td><td>Haas-ja v1.0 を三値に圧縮した非公式のモデル。重みは小さいが、PyTorch（CPU 版、約 0.7GB）で動き、GPU は使わない。元の Haas-ja より誤りが多い（FLEURS で 5.68%。speech.cpp の haas-ja は 4.39%）。よく使う言葉は使えない。${ST.haas_ternary.installed ? "導入済み" : "setup.bat --stt-haas-ternary で導入"}</td></tr>`;
   $("sttCredit").innerHTML = `音声認識エンジン: <a href="${esc(ST.speechcpp.home)}" target="_blank" rel="noopener noreferrer">speech.cpp</a> v${esc(ST.speechcpp.version)}（${esc(ST.speechcpp.license)}）。<br>` +
     "parakeet-tdt_ctc-0.6b-ja: <strong>© NVIDIA</strong>、<a href=\"https://creativecommons.org/licenses/by/4.0/\" target=\"_blank\" rel=\"noopener noreferrer\">CC-BY-4.0</a>（<a href=\"https://huggingface.co/nvidia/parakeet-tdt_ctc-0.6b-ja\" target=\"_blank\" rel=\"noopener noreferrer\">nvidia/parakeet-tdt_ctc-0.6b-ja</a> を GGUF に変換したもの。sakasegawa/parakeet-tdt_ctc-0.6b-ja-GGUF）。この表示は、ライセンスが求めるクレジットです。<br>" +
     "Qwen3-ASR: © Alibaba Qwen、Apache-2.0（<a href=\"https://huggingface.co/Qwen/Qwen3-ASR-1.7B\" target=\"_blank\" rel=\"noopener noreferrer\">Qwen/Qwen3-ASR</a>）。<br>" +
-    "Haas-ja v1.0: © Third Intelligence、Apache-2.0（<a href=\"https://huggingface.co/third-intelligence/Haas-ja-v1.0\" target=\"_blank\" rel=\"noopener noreferrer\">third-intelligence/Haas-ja-v1.0</a>。GGUF: sakasegawa/Haas-ja-v1.0-GGUF）。";
+    "Haas-ja v1.0: © Third Intelligence、Apache-2.0（<a href=\"https://huggingface.co/third-intelligence/Haas-ja-v1.0\" target=\"_blank\" rel=\"noopener noreferrer\">third-intelligence/Haas-ja-v1.0</a>。GGUF: sakasegawa/Haas-ja-v1.0-GGUF）。<br>" +
+    "Haas-ja v1.0 Ternary: StudioYebisu-ship-it による非公式の三値圧縮（Third Intelligence とは関係ありません）、Apache-2.0（<a href=\"https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary\" target=\"_blank\" rel=\"noopener noreferrer\">StudioYebisu-ship-it/Haas-ja-v1.0-Ternary</a>）。";
   updateSttForm();
 }
 function selectedSttModel() { return (document.querySelector("input[name=sttModel]:checked") || {}).value || "haas-ja"; }
 function updateSttForm() {
   if (!ST) return;
-  const fw = $("sttEngine").value === "faster-whisper";
+  const fw = ["faster-whisper", "haas-ternary"].includes($("sttEngine").value);     // speech.cpp のモデル・デバイス・よく使う言葉を使わないエンジン
   $("sttModelBox").hidden = fw; $("sttDevice").disabled = fw;
   const m = ST.models.find((x) => x.key === selectedSttModel());
   document.querySelectorAll("#sttModels .card").forEach((c) => c.classList.toggle("sel", c.querySelector("input").checked));

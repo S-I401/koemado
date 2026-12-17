@@ -268,6 +268,11 @@ def service_command(cfg: dict, name: str, root: Path = ROOT) -> tuple[list[str],
         if r["engine"] == "speechcpp":
             # speech.cpp: Python も CUDA も使わない。Vulkan のシェーダーのキャッシュは GPU のドライバが持つ
             return stt_engine.speechcpp_command(cfg, r, root), stt_engine.speech_dir(root), env
+        if r["engine"] == "haas-ternary":
+            # Haas-ja Ternary: PyTorch（CPU）の小さなサーバー（stt/haas_server.py）。GPU は使わない
+            cmd, extra = stt_engine.haas_command(cfg, root)
+            env.update(extra)
+            return cmd, root / "stt", env
         env.update({
             "STT_MODEL": cfg["stt"]["model"],
             "STT_DEVICE": "cpu",

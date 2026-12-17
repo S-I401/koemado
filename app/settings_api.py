@@ -1282,6 +1282,10 @@ def make_router(page_path: Path) -> APIRouter:
             "speechcpp": {"installed": stt_engine.speechcpp_installed(ROOT), "version": stt_engine.SPEECHCPP["version"], "license": stt_engine.SPEECHCPP["license"],
                           "home": stt_engine.SPEECHCPP["home"]},
             "faster_whisper_installed": stt_engine.fw_installed(ROOT),
+            "haas_ternary": {"installed": stt_engine.haas_installed(ROOT), "label": stt_engine.HAAS_TERNARY["label"], "short": stt_engine.HAAS_TERNARY["short"],
+                             "cer": stt_engine.HAAS_TERNARY["cer"], "cer_set": stt_engine.HAAS_TERNARY["cer_set"], "license": stt_engine.HAAS_TERNARY["license"],
+                             "credit": stt_engine.HAAS_TERNARY["credit"], "repo": stt_engine.HAAS_TERNARY["repo"], "upstream": stt_engine.HAAS_TERNARY["upstream"],
+                             "size_bytes": sum(f["size"] for f in stt_engine.HAAS_TERNARY["files"])},
             "devices": devs, "devices_error": devs_why,
             "profile": c.get("profile"),
             "auto_device": {k: stt_engine.auto_device(c.get("profile"), k) for k in stt_engine.MODELS},
@@ -1311,6 +1315,9 @@ def make_router(page_path: Path) -> APIRouter:
         if new["engine"] == "faster-whisper":
             if not stt_engine.fw_installed(ROOT):
                 raise HTTPException(400, "faster-whisper が導入されていません。setup.bat --stt both を実行すると追加できます。")
+        elif new["engine"] == "haas-ternary":
+            if not stt_engine.haas_installed(ROOT):
+                raise HTTPException(400, "Haas-ja Ternary が導入されていません。setup.bat --stt-haas-ternary を実行すると追加できます（PyTorch の CPU 版を含めて約 0.9GB）。")
         else:
             ok, why = stt_engine.speechcpp_usable(ROOT)
             if not ok:

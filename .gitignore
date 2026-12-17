@@ -21,6 +21,7 @@
 /tools/hf-venv/
 /stt/.venv/
 /stt/speechcpp/
+/stt/haas/
 /stt/speechcpp.new/
 /test_stt/
 /app/.venv/

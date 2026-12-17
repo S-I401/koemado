@@ -4,6 +4,9 @@ setup.py / ctl.py / supervisor.py / 設定画面 / app/run.py が共有する）
 エンジン:
   speechcpp       speech.cpp（MIT）の `speech serve`。Vulkan の GPU か CPU で動く。Python も CUDA も不要。既定
   faster-whisper  従来の faster-whisper small（CPU）。Vulkan が使えない PC のための予備
+  haas-ternary    Haas-ja v1.0 を三値に圧縮した非公式のモデル（StudioYebisu-ship-it/Haas-ja-v1.0-Ternary、Apache-2.0）を、
+                  PyTorch（CPU）の小さなサーバー（stt/haas_server.py）で動かす。重みは 166MB と小さいが、speech.cpp では動かない独自の形式で、
+                  よく使う言葉（keywords）も使えない。setup.bat --stt-haas-ternary で入れたときだけ選べる。自動では選ばない
 
 設定（config/settings.json の "stt"）の engine は "auto" が既定: speech.cpp が使えれば speech.cpp、
 使えない（vulkan-1.dll が無い・speech.exe やモデルが未導入）ときは faster-whisper（導入済みなら）。
@@ -89,7 +92,31 @@ DEFAULT_MODEL = "haas-ja"
 # 既定のモデルのファイルが無い（既定を parakeet-ja から haas-ja に変える前に導入した PC。setup.bat をもう一度実行すると入る）ときの代わり
 LEGACY_DEFAULT_MODEL = "parakeet-ja"
 ENGINES = {"auto": "自動（speech.cpp が使えれば speech.cpp、使えなければ faster-whisper）",
-           "speechcpp": "speech.cpp", "faster-whisper": "faster-whisper（従来。CPU）"}
+           "speechcpp": "speech.cpp", "faster-whisper": "faster-whisper（従来。CPU）",
+           "haas-ternary": "Haas-ja Ternary（PyTorch・CPU。重み 166MB。setup.bat --stt-haas-ternary で導入）"}
+
+# ---- Haas-ja v1.0 Ternary（engine = haas-ternary。speech.cpp のモデルの表 MODELS とは別）----
+# 非公式の三値圧縮（Third Intelligence とは関係ない）。重みはトークナイザー込みの独自の safetensors で、読み込みに同梱の haas.py・packing.py が要る。
+# 第三者のコードを動かすので、revision と各ファイルの SHA-256 を固定し、取得時（setup.py）と起動時（stt/haas_server.py）の両方で照合する。
+# CER は FLEURS 日本語 test（650 発話）の作者の公表値（元の Haas-ja v1.0 の .nemo は 4.16%、speech.cpp の Q8_0 は 4.39%）。
+# CPU（FP32。AVX-512 BF16 / AMX がある CPU は BF16）で動き、RAM をモデルに約 2.3GiB（BF16 なら約 1.2GiB）使う。GPU は使わない
+HAAS_TERNARY = {
+    "id": "haas-ja-ternary",
+    "label": "Haas-ja v1.0 Ternary（非公式の三値圧縮・166MB・CPU）",
+    "short": "Haas-ja v1.0 Ternary",
+    "repo": "StudioYebisu-ship-it/Haas-ja-v1.0-Ternary", "revision": "ca524571ffb88d048abf3fba3211e2e2d1fad9e4",
+    "files": [
+        {"path": "haas-ja-ternary.safetensors", "size": 174627045, "sha256": "d213d05ce39b86a345ed165eec036d3620b040c0945ca66508297b98d3b5d84f"},
+        {"path": "haas.py", "size": 11912, "sha256": "5733df2da5ab9d17ba96c24b6e0ab60792af1ff45ae40d6231712cbc4d01b4ef"},
+        {"path": "packing.py", "size": 1478, "sha256": "df43988f09d8e2f092c3a9b2cce4a05914744e0753bc2861e7ec15ca56b77b63"},
+        {"path": "LICENSE", "size": 11358, "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"},
+    ],
+    # PyTorch は CPU 版（CUDA を使わないので小さい）。その他の依存は stt/haas_requirements.txt
+    "torch": "torch==2.16.0+cpu", "torch_index": "https://download.pytorch.org/whl/cpu",
+    "hint": False, "hint_kind": None, "cer": "5.68%", "cer_set": "FLEURS ja",
+    "license": "Apache-2.0", "upstream": "third-intelligence/Haas-ja-v1.0",
+    "credit": "StudioYebisu-ship-it（非公式の三値圧縮。元のモデルは Third Intelligence の Haas-ja v1.0）",
+}
 DEVICES = {"auto": "自動（プロファイルの既定）", "gpu": "GPU（Vulkan）", "cpu": "CPU"}
 # STT を GPU に載せたときの VRAM のピーク（MiB）。mid の構成（LLM + TTS + STT をすべて起動。VRAM 8GB の模擬）で、GPU Process Memory の
 # 専有メモリを STT のプロセスだけ測った最大値（parakeet 705 / qwen3-asr-0.6b 1041 / qwen3-asr-1.7b 2321）。余裕を少し足して丸めている。
@@ -143,6 +170,23 @@ def model_present(root, key: str) -> bool:
 
 def fw_installed(root) -> bool:
     return (Path(root) / "stt" / ".venv" / ".setup_ok").exists()
+
+
+def haas_dir(root) -> Path:
+    """Haas-ja Ternary の重みと、同梱の haas.py・packing.py・LICENSE の置き場所"""
+    return models_dir(root) / "haas-ja-ternary"
+
+
+def haas_venv_python(root) -> Path:
+    return Path(root) / "stt" / "haas" / ".venv" / "Scripts" / "python.exe"
+
+
+def haas_installed(root) -> bool:
+    """setup.bat --stt-haas-ternary で入れたか（環境ができていて、固定したファイルがすべてそろっている）"""
+    if not (Path(root) / "stt" / "haas" / ".venv" / ".setup_ok").exists():
+        return False
+    d = haas_dir(root)
+    return all((d / f["path"]).is_file() and (d / f["path"]).stat().st_size == f["size"] for f in HAAS_TERNARY["files"])
 
 
 def speechcpp_installed(root) -> bool:
@@ -291,17 +335,24 @@ def hint_preview(kind: str, char_name: str, hints: str) -> str:
 
 def resolve(cfg: dict, settings: dict, root, probe: bool = True) -> dict:
     """STT の実際の動かし方。戻り値:
-    engine (speechcpp / faster-whisper)、model_key、model（MODELS の項目）、device（gpu / cpu）、device_name（speech の --device の値）、
+    engine (speechcpp / faster-whisper / haas-ternary)、model_key、model（MODELS の項目。haas-ternary は HAAS_TERNARY）、device（gpu / cpu）、device_name（speech の --device の値）、
     fallback（予備に切り替えたときの理由。無ければ ""）、label（ログ・管理画面の名前）"""
     root = Path(root)
     st = {**default_stt_settings(), **(settings.get("stt") or {})}
     key = st["model"] if st["model"] in MODELS else DEFAULT_MODEL
     want = st["engine"] if st["engine"] in ENGINES else "auto"
     fallback = ""
+    if want == "haas-ternary":
+        if haas_installed(root):
+            return {"engine": "haas-ternary", "model_key": HAAS_TERNARY["id"], "model": HAAS_TERNARY, "want": want, "fallback": "",
+                    "device": "cpu", "device_name": "cpu", "label": "STT (Haas-ja Ternary, CPU)"}
+        # 導入されていない（設定だけ別の PC から持ってきたなど）: 自動と同じに動かし、理由を出す
+        fallback = "Haas-ja Ternary が導入されていません（setup.bat --stt-haas-ternary で入ります）。"
+        want = "auto"
     if (want != "faster-whisper" and key == DEFAULT_MODEL and not model_present(root, key)
             and model_present(root, LEGACY_DEFAULT_MODEL) and speechcpp_usable(root)[0]):
         # 既定が parakeet-ja だった版で導入した PC（モデルを選んでいない設定）。haas-ja が入るまでは、入っている parakeet-ja で動かす
-        fallback = f"既定の認識モデル（{MODELS[key]['file']}）が未取得なので、導入済みの {LEGACY_DEFAULT_MODEL} で動かします（setup.bat をもう一度実行すると取得します）。"
+        fallback += f"既定の認識モデル（{MODELS[key]['file']}）が未取得なので、導入済みの {LEGACY_DEFAULT_MODEL} で動かします（setup.bat をもう一度実行すると取得します）。"
         key = LEGACY_DEFAULT_MODEL
     engine = "speechcpp"
     if want == "faster-whisper":
@@ -312,9 +363,9 @@ def resolve(cfg: dict, settings: dict, root, probe: bool = True) -> dict:
             ok, why = False, f"認識モデル（{MODELS[key]['file']}）が未取得です。"
         if not ok:
             if fw_installed(root):
-                engine, fallback = "faster-whisper", why + "faster-whisper で動かします。"
+                engine, fallback = "faster-whisper", fallback + why + "faster-whisper で動かします。"
             else:
-                fallback = why
+                fallback += why
     out = {"engine": engine, "model_key": key, "model": MODELS[key], "want": want, "fallback": fallback}
     if engine == "faster-whisper":
         out.update(device="cpu", device_name="cpu", label="STT (faster-whisper)")
@@ -347,4 +398,14 @@ def health(cfg: dict, settings: dict, root) -> tuple[str, str | None]:
     r = resolve(cfg, settings, root, probe=False)
     if r["engine"] == "speechcpp":
         return f"http://127.0.0.1:{port}/v1/models", r["model"]["id"]
+    if r["engine"] == "haas-ternary":
+        return f"http://127.0.0.1:{port}/v1/models", HAAS_TERNARY["id"]
     return f"http://127.0.0.1:{port}/health", None
+
+
+def haas_command(cfg: dict, root) -> tuple[list[str], dict]:
+    """Haas-ja Ternary のサーバー（stt/haas_server.py。作業フォルダは stt）の起動コマンドと、足す環境変数"""
+    root = Path(root)
+    threads = int((cfg.get("stt") or {}).get("cpu_threads") or 8)
+    cmd = [str(haas_venv_python(root)), "-m", "uvicorn", "haas_server:app", "--host", "127.0.0.1", "--port", str(cfg["ports"]["stt"])]
+    return cmd, {"HAAS_DIR": str(haas_dir(root)), "STT_CPU_THREADS": str(threads)}

@@ -189,8 +189,8 @@ PC のスペックから自動で選びます（`--profile` で変更可）。\
 
 ### 固定しているバージョン
 
-llama.cpp `b12487`（CUDA 12 ビルド）／ Irodori-TTS-Server `ce06beb`（`uv.lock` に従う。既定）・Irodori-TTS v4.1 Small int8（`Aratako/Irodori-TTS-v4.1-Small-Quantized`）／ speech.cpp 版（選択肢）: Irodori-TTS v4.1 Small の GGUF Q8_0（`sakasegawa/Irodori-TTS-v4.1-Small-GGUF` `66fe2cd`、MF 版は `…-MF-GGUF` `9db7da1`）／ aiavatar 0.9.2 ／ fastmcp 4.2.1 ／ ddgs 9.16.1 ／ speech.cpp v0.19.0（`speech-0.19.0-windows-x64-vulkan.zip`、SHA-256 `b9f5b6f2…`）／ Haas-ja v1.0 Q8_0（既定。`sakasegawa/Haas-ja-v1.0-GGUF` `8cd7a68`）／ parakeet-tdt_ctc-0.6B-ja Q8_0（選択肢。`sakasegawa/parakeet-tdt_ctc-0.6b-ja-GGUF` `a9bbd06`）／ Qwen3-ASR 0.6B・1.7B Q8_0（`sakasegawa/Qwen3-ASR-*-GGUF`）／ faster-whisper 1.2.1（small, CPU int8。Vulkan が使えない PC の予備）／ pystray 0.19.5 ／ pillow 13.0.0 ／ PySide6 6.12.0（Essentials / Addons、Qt WebEngine）／ shiboken6 6.12.0。\
-依存のバージョンは `app/requirements.txt` と `stt/requirements.txt` で固定しています。
+llama.cpp `b12487`（CUDA 12 ビルド）／ Irodori-TTS-Server `ce06beb`（`uv.lock` に従う。既定）・Irodori-TTS v4.1 Small int8（`Aratako/Irodori-TTS-v4.1-Small-Quantized`）／ speech.cpp 版（選択肢）: Irodori-TTS v4.1 Small の GGUF Q8_0（`sakasegawa/Irodori-TTS-v4.1-Small-GGUF` `66fe2cd`、MF 版は `…-MF-GGUF` `9db7da1`）／ aiavatar 0.9.2 ／ fastmcp 4.2.1 ／ ddgs 9.16.1 ／ speech.cpp v0.19.0（`speech-0.19.0-windows-x64-vulkan.zip`、SHA-256 `b9f5b6f2…`）／ Haas-ja v1.0 Q8_0（既定。`sakasegawa/Haas-ja-v1.0-GGUF` `8cd7a68`）／ parakeet-tdt_ctc-0.6B-ja Q8_0（選択肢。`sakasegawa/parakeet-tdt_ctc-0.6b-ja-GGUF` `a9bbd06`）／ Qwen3-ASR 0.6B・1.7B Q8_0（`sakasegawa/Qwen3-ASR-*-GGUF`）／ faster-whisper 1.2.1（small, CPU int8。Vulkan が使えない PC の予備）／ Haas-ja v1.0 Ternary（任意。`StudioYebisu-ship-it/Haas-ja-v1.0-Ternary` `ca52457`、PyTorch `2.16.0+cpu`）／ pystray 0.19.5 ／ pillow 13.0.0 ／ PySide6 6.12.0（Essentials / Addons、Qt WebEngine）／ shiboken6 6.12.0。\
+依存のバージョンは `app/requirements.txt`・`stt/requirements.txt`・`stt/haas_requirements.txt` で固定しています。
 
 ## 音声認識（STT）
 
@@ -218,6 +218,7 @@ CPU でも動きます。\
 | `qwen3-asr-0.6b` | [Qwen3-ASR 0.6B](https://huggingface.co/sakasegawa/Qwen3-ASR-0.6B-GGUF)（`Qwen3-ASR-0.6B-Q8_0.gguf`） | 842MB | 11.9% | 軽く、漢字で書ける。<br><br><br><br>固有名詞のヒントを渡せます | Apache-2.0 |
 | `qwen3-asr-1.7b` | [Qwen3-ASR 1.7B](https://huggingface.co/sakasegawa/Qwen3-ASR-1.7B-GGUF)（`Qwen3-ASR-1.7B-Q8_0.gguf`） | 2.18GB | 9.5% | 最も正確。<br><br><br><br>ヒント可。<br><br><br><br>VRAM は 2.3GB 使います | Apache-2.0 |
 | faster-whisper small | [Systran/faster-whisper-small](https://huggingface.co/Systran/faster-whisper-small) | 約 0.5GB | - | 従来。<br><br><br><br>CPU。<br><br><br><br>Vulkan が使えない PC の予備 | MIT |
+| エンジン `haas-ternary` | [Haas-ja v1.0 Ternary](https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary)（`haas-ja-ternary.safetensors`、非公式の三値圧縮） | 175MB（+ PyTorch の CPU 版 約 0.7GB） | 5.68%（**FLEURS**。作者の公表値） | speech.cpp では動かない独自の形式なので、PyTorch（CPU）で動かす。GPU は使わない。<br>`haas-ja` より誤りが多い。<br>よく使う言葉は使えない。<br>`setup.bat --stt-haas-ternary` で入れたときだけ選べる（下の「Haas-ja Ternary」） | Apache-2.0 |
 
 CER は speech.cpp が公表している値（Q8_0）で、**`haas-ja` だけ、データセットが違います**。\
 `parakeet-ja` と `qwen3-asr` は Common Voice 8.0 日本語 test（4,483 発話）、`haas-ja` は FLEURS 日本語 test（650 発話）です（Haas は Common Voice 26.0 で学習していて、Common Voice 8.0 の値が公表されていません）。\
@@ -226,6 +227,19 @@ CER は speech.cpp が公表している値（Q8_0）で、**`haas-ja` だけ、
 既定が `parakeet-ja` だった版で導入した PC は、`parakeet-ja` しか入っていません。\
 そのまま更新しても、設定でモデルを選んでいなければ、`haas-ja` が入るまでは入っている `parakeet-ja` で動きます（管理画面に理由が出ます）。`setup.bat` をもう一度実行すると `haas-ja` を取得して、切り替わります。設定でモデルを選んでいるときは、その選択のままです。\
 モデルの GGUF は、speech.cpp の作者（sakasegawa）が変換したものです（リポジトリとファイル名は上のリンク先、コミットは `stt_engine.py` に固定）。
+
+### Haas-ja Ternary（PyTorch・CPU。任意）
+
+[StudioYebisu-ship-it/Haas-ja-v1.0-Ternary](https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary) は、Haas-ja v1.0 の重みを三値（-1・0・1 と倍率）に圧縮した**非公式**のモデルです（Third Intelligence とは関係ありません。Apache-2.0）。\
+重みは 166MiB と小さいのですが、トークナイザー込みの独自の safetensors で、speech.cpp では動きません（GGUF もありません）。\
+そこで、同梱の推論コード（`haas.py`・`packing.py`）を PyTorch（CPU 版）で動かす小さなサーバー（`stt/haas_server.py`。OpenAI 互換の `/v1/audio/transcriptions`）を、STT のエンジン `haas-ternary` として用意しました。
+
+- 導入: **`setup.bat --stt-haas-ternary`**（ほかの指定と一緒に使えます）。`stt\haas\.venv` に PyTorch の CPU 版（`torch==2.16.0+cpu`）と依存（`stt/haas_requirements.txt` で固定）を入れ、`models\stt\haas-ja-ternary\` に、固定した revision（`ca52457`）の重みと `haas.py`・`packing.py`・`LICENSE` を取得します（ダウンロード約 0.3GB、ディスク約 0.9GB）。\
+  `haas.py`・`packing.py` は第三者のコードなので、**取得時と起動時の両方で SHA-256 を照合**し（`stt_engine.HAAS_TERNARY`）、一致しなければ動かしません。
+- 切り替え: 設定画面の「音声認識」のエンジンで「Haas-ja Ternary」を選んで、「保存して適用」を押します（STT だけ再起動）。**自動では選ばれません**。導入していない PC では選べません（設定だけあるときは、自動と同じに動き、理由を出します）。
+- 速さ・メモリ: CPU で動きます（GPU・VRAM は使いません）。この PC（Core 7 240H、FP32）では、読み込み 1〜1.5 秒、3〜5 秒の発話の認識が 0.2〜0.5 秒でした。AVX-512 BF16 か AMX のある CPU は BF16 で、ない CPU は FP32 で動き、RAM をモデルに約 2.3GiB（BF16 なら約 1.2GiB）使います。
+- 精度: 作者の測定（FLEURS 日本語 test 650 発話）で CER 5.68%（元の Haas-ja v1.0 は 4.16%、speech.cpp の `haas-ja` Q8_0 は 4.39%）。データセットが同じなので比べられます。**`haas-ja` より誤りが多く**、よく使う言葉（`keywords`）も使えません。
+- 向いているとき: ディスクを節約したいとき。Vulkan が使える PC では、ふつうは speech.cpp の `haas-ja`（既定）のほうが正確です（speech.cpp の `haas-ja` も CPU で 0.3〜1 秒で動きます）。
 
 ### 比べてみた結果
 
@@ -871,7 +885,7 @@ Hugging Face（HF）のトークンを登録すると、HF の GGUF モデルの
 設定の保存先は `config/settings.json`（声・LLM）と `characters/`（キャラクター）です。\
 `.env`（`app/.env`）はポートなど低レベルの値だけで、`start.bat` が作り直します。
 
-**音声認識**: エンジン（自動 / speech.cpp / faster-whisper）、モデル（parakeet-ja / haas-ja / qwen3-asr-0.6b / qwen3-asr-1.7b）、デバイス（自動 / GPU / CPU）、よく使う言葉（qwen3-asr と haas-ja のとき）。\
+**音声認識**: エンジン（自動 / speech.cpp / faster-whisper / Haas-ja Ternary）、モデル（parakeet-ja / haas-ja / qwen3-asr-0.6b / qwen3-asr-1.7b）、デバイス（自動 / GPU / CPU）、よく使う言葉（qwen3-asr と haas-ja のとき）。\
 未取得のモデルは、サイズを出して確認したあとで取得し、STT だけを再起動します。\
 詳しくは「音声認識（STT）」の節です。
 
@@ -1067,6 +1081,8 @@ Irodori-TTS（v4.1 Small と v5 Small PDD は MIT ライセンス。v4 Large は
 | [parakeet-tdt_ctc-0.6b-ja](https://huggingface.co/nvidia/parakeet-tdt_ctc-0.6b-ja)（GGUF: sakasegawa） | STT のモデル（任意） | **CC-BY-4.0（© NVIDIA。クレジットの表示が必要）** |
 | [Haas-ja v1.0](https://huggingface.co/third-intelligence/Haas-ja-v1.0)（GGUF: sakasegawa） | STT のモデル（既定） | Apache-2.0（© Third Intelligence） |
 | [Qwen3-ASR](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) 0.6B / 1.7B（GGUF: sakasegawa） | STT のモデル（任意） | Apache-2.0 |
+| [Haas-ja v1.0 Ternary](https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary)（StudioYebisu-ship-it。非公式の三値圧縮）と同梱の `haas.py`・`packing.py` | STT のモデル（任意。エンジン `haas-ternary`） | Apache-2.0 |
+| [PyTorch](https://pytorch.org/)（CPU 版） | Haas-ja Ternary の実行（任意） | BSD-3-Clause |
 | [faster-whisper](https://github.com/SYSTRAN/faster-whisper)（Whisper small） | STT（予備。Vulkan が使えない PC） | MIT |
 | [silero-vad](https://github.com/snakers4/silero-vad) | 音声区間検出 | MIT |
 | [PyTorch](https://pytorch.org/) | TTS の実行 | BSD-3-Clause |
