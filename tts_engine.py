@@ -18,7 +18,7 @@ from pathlib import Path
 
 import stt_engine
 
-# ---- GGUF（speech.cpp v0.18.1 のカタログと同じ。speech models --json の revision / sha256）----
+# ---- GGUF（speech.cpp v0.19.0 のカタログと同じ。speech models --json の revision / sha256）----
 # type: このアプリが使う重みの種類。サイズは MB でなくバイト。mf = MeanFlow（4 steps で速い）、rf = Rectified Flow（steps 指定。Python 版と同じモデル）
 # voice_kind: reference（参照音声）/ speakers（モデルが持つ名前つきの話者。speakers に一覧、default_speaker に既定）
 # fields: POST /v1/audio/speech に送ってよい項目（speech.cpp は知らない項目を unsupported_parameter（400）で拒否する）。

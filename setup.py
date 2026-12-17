@@ -372,8 +372,7 @@ def needed_keys() -> set:
 
 
 def speechcpp_done(install: Path) -> bool:
-    mark = stt_engine.speech_dir(install) / ".setup_ok"
-    return stt_engine.speechcpp_installed(install) and mark.exists() and mark.read_text().strip() == stt_engine.SPEECHCPP["sha256"]
+    return stt_engine.speechcpp_current(install)
 
 
 def decide_stt(requested: str, hw: dict) -> tuple[str, str]:

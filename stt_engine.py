@@ -26,19 +26,19 @@ ENV_NO_VULKAN = "KOEMADO_SIMULATE_NO_VULKAN"
 
 # ---- speech.cpp（動作確認した版。公式の install.ps1 は PATH を変えるので使わない）----
 SPEECHCPP = {
-    "version": "0.18.1",
-    "asset": "speech-0.18.1-windows-x64-vulkan.zip",
-    "url": "https://github.com/nyosegawa/speech.cpp/releases/download/v0.18.1/speech-0.18.1-windows-x64-vulkan.zip",
-    "sums_url": "https://github.com/nyosegawa/speech.cpp/releases/download/v0.18.1/SHA256SUMS",
+    "version": "0.19.0",
+    "asset": "speech-0.19.0-windows-x64-vulkan.zip",
+    "url": "https://github.com/nyosegawa/speech.cpp/releases/download/v0.19.0/speech-0.19.0-windows-x64-vulkan.zip",
+    "sums_url": "https://github.com/nyosegawa/speech.cpp/releases/download/v0.19.0/SHA256SUMS",
     # リリースの SHA256SUMS と同じ値（コードにも固定する。SHA256SUMS の改ざんにも気づけるように、両方を照合する）
-    "sha256": "aa4221da68a04693195ee534a5370d54c0a5564728d98b71d80e46a391bf3695",
-    "size_bytes": 21032433,
-    "disk_bytes": 59 * 1024 * 1024,        # 展開後（speech.exe・speech.dll・speech.h・speech.lib と、ggml-*.dll の 12 個。16 ファイル、61,417,973 バイト）の実測
+    "sha256": "b9f5b6f25525c8cf1573e786a306d90568cae4e5e4518726a5474e55705f358b",
+    "size_bytes": 21048629,
+    "disk_bytes": 59 * 1024 * 1024,        # 展開後（speech.exe・speech.dll・speech.h・speech.lib と、ggml-*.dll の 12 個。16 ファイル、61,451,610 バイト）の実測
     "license": "MIT",
     "home": "https://github.com/nyosegawa/speech.cpp",
 }
 
-# ---- 認識モデル（speech.cpp の v0.18.1 のカタログと同じ。Q8_0。revision / sha256 は speech models --json の値）----
+# ---- 認識モデル（speech.cpp の v0.19.0 のカタログと同じ。Q8_0。revision / sha256 は speech models --json の値）----
 # id: speech serve の /v1/models が返す id（カタログの名前とは違い、GGUF が持つモデル名 general.name）。
 # cer: 既定は Common Voice 8.0 日本語の test（4,483 発話）の CER（speech.cpp の docs による。Q8_0）。haas-ja は、Common Voice 26.0 で学習していて
 #   CV8 の数字が公表されていないので、FLEURS 日本語 test（650 発話）の値を、データセット名つきで入れている（CV8 の値と並べて比べないこと）。
@@ -198,6 +198,16 @@ def pick_gpu(devs: list[dict], gpu_name: str = "") -> dict | None:
         if want and want in desc:
             return d
     return gpus[0]
+
+
+def speechcpp_current(root) -> bool:
+    """導入済みの speech.cpp が、この版（SPEECHCPP）か。setup.bat は展開のあとで .setup_ok に zip の SHA-256 を書く。
+    古い版のまま（コードだけ更新して setup.bat を再実行していない PC）だと、新しい版で足されたモデル（Irodori v5 PDD など）は動かない"""
+    mark = speech_dir(root) / ".setup_ok"
+    try:
+        return speechcpp_installed(root) and mark.read_text().strip() == SPEECHCPP["sha256"]
+    except OSError:
+        return False
 
 
 def speechcpp_usable(root) -> tuple[bool, str]:
