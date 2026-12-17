@@ -265,6 +265,9 @@ def make_tts_request(text: str, style_info: dict = None, language: str = None) -
     mode = tts_engine.emotion_mode(r)
     if mode == "emoji":
         text = voice_emotion.tts_text(text, style_info, vcfg)
+    elif mode == "tags":
+        # Irodori v5（PDD）は絵文字を読まず、英語のタグで話し方を決める: 表情と話し方の絵文字をタグにする
+        text = voice_emotion.tts_text_v5(text, style_info, vcfg)
     else:
         # Qwen3-TTS は絵文字を読めない: 文から取り除く。1.7B だけ、感情を instructions（話し方の指示）にして送る（0.6B は instructions を拒否する）
         text, ins = voice_emotion.tts_text_and_instruction(text, style_info, vcfg, mode == "instructions")
@@ -307,6 +310,8 @@ class LocalSpeechRecognizer(OpenAISpeechRecognizer):
                 except Exception:
                     name = ""
                 form.update(stt_engine.hint_form(r["model"], name, st["hints"]))
+            elif r["engine"] == "haas-ternary":
+                pass                # Haas-ja Ternary（PyTorch）は、よく使う言葉を受け付けない。model も送らない（起動中のモデルを使う）
             else:
                 form["model"] = CFG.get("stt", {}).get("model", "small")
         except Exception:

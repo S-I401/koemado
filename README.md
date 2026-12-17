@@ -357,7 +357,7 @@ parakeet は `prompt` も `keywords` も受け付けないので、送りませ�
 選択肢として、speech.cpp（MIT）の `speech serve` で動く **Irodori-TTS v4.1 Small**（GGUF）も使えます。\
 speech.cpp 版は、Python も PyTorch も使わず、**Vulkan** で GPU を使います。\
 速く（同じモデルで約 4 倍、MeanFlow は約 12 倍）、VRAM が約 0.8〜1GB 少なくなります。\
-speech.cpp 版では、Irodori のほかに、**Irodori-TTS v4 Large**（高品質・遅い）と **Qwen3-TTS**（0.6B・1.7B。固定の 9 話者）も選べます（下の「追加のモデル」。設定画面で選んだときだけ取得します）。
+speech.cpp 版では、Irodori のほかに、**Irodori-TTS v5 Small PDD**（4 step・2 step。速く正確）、**Irodori-TTS v4 Large**（高品質・遅い）と **Qwen3-TTS**（0.6B・1.7B。固定の 9 話者）も選べます（下の「追加のモデル」。設定画面で選んだときだけ取得します）。
 
 - 導入: `setup.bat` の既定は Python 版（Irodori-TTS-Server、PyTorch、Python 3.10、約 5GB）です。\
   **`setup.bat --tts speechcpp`** で、speech.cpp（STT と共通の `stt\speechcpp\`）と Irodori の GGUF（既定は `irodori-tts` の Q8_0、約 1.2GB）だけを入れます（Python 版の環境は入れません）。\
@@ -384,18 +384,27 @@ speech.cpp 版では、Irodori のほかに、**Irodori-TTS v4 Large**（高品�
 
 ### 追加のモデル（speech.cpp 専用。設定画面で選んだときだけ取得します）
 
-次の 3 つは、**speech.cpp でしか動きません**（Python 版では動かないので、エンジンが「自動」でも speech.cpp で動かします）。\
+次の 5 つは、**speech.cpp でしか動きません**（Python 版では動かないので、エンジンが「自動」でも speech.cpp で動かします）。\
 `setup.bat` は入れません。設定画面の「声」で選ぶと、サイズとライセンスを出して確認したあとで取得し、SHA-256 を検証します（`irodori-tts-mf` などと同じ流れです）。\
 どれも、**自動では選ばれません**。
 
 | 設定の名前 | モデル | ファイル（Q8_0） | 声 | 特徴 | ライセンス |
 |---|---|---|---|---|---|
+| `irodori-tts-v5-pdd4` | [Irodori-TTS v5 Small PDD 4step](https://huggingface.co/sakasegawa/Irodori-TTS-v5-Small-PDD-4step-GGUF)（元: [dena-ai/Irodori-TTS-v5-Small-PDD-4step](https://huggingface.co/dena-ai/Irodori-TTS-v5-Small-PDD-4step)） | `Irodori-TTS-1.3B-PDD-4step-v5-Q8_0.gguf`（1.76GB） | 参照音声（v4.1 と同じ声がそのまま使える。Voice Design も可） | DeNA が Irodori-TTS v5 Small を 4 step に蒸留したもの。<br>v5（40 step）と同じくらい正確に読み、速い（RTX 5060 Laptop で 3 秒の文が約 0.2 秒）。<br>`steps` は使わない。<br>感情は英語のタグで乗せる（下の「感情を声に乗せる」）。<br>VRAM 約 2.0GB（実測）。<br>**speech.cpp v0.19.0 以降** | MIT（倫理的な制限あり） |
+| `irodori-tts-v5-pdd2` | [Irodori-TTS v5 Small PDD 2step](https://huggingface.co/sakasegawa/Irodori-TTS-v5-Small-PDD-2step-GGUF)（元: [dena-ai/Irodori-TTS-v5-Small-PDD-2step](https://huggingface.co/dena-ai/Irodori-TTS-v5-Small-PDD-2step)） | `Irodori-TTS-1.3B-PDD-2step-v5-Q8_0.gguf`（1.76GB） | 参照音声（同上） | 同じく 2 step に蒸留したもの。短い文を少しでも早く返したいとき向け。<br>4 step より声の自然さがやや落ち、長く続く文では言葉が崩れることがある（speech.cpp の docs）。<br>ほかは 4 step と同じ | MIT（倫理的な制限あり） |
 | `irodori-tts-large` | [Irodori-TTS v4 Large（3.4B）](https://huggingface.co/sakasegawa/Irodori-TTS-v4-Large-GGUF)（元: [Aratako/Irodori-TTS-v4-Large](https://huggingface.co/Aratako/Irodori-TTS-v4-Large)） | `Irodori-TTS-3.4B-v4-Q8_0.gguf`（3.88GB） | 参照音声（Small と同じ。Voice Design も可） | Small の約 4 倍の大きさで、言葉で描いた声や参照音声により忠実。<br>2〜4 倍遅く、漢字の読みはやや弱い。<br>steps は Small（rf）と同じ（`num_steps`）。<br>**VRAM は約 4.5GB** | **Gemma Terms of Use + Irodori の倫理的な制限**（商用利用は可。下の注意） |
 | `qwen3-tts-0.6b` | [Qwen3-TTS-12Hz 0.6B CustomVoice](https://huggingface.co/sakasegawa/Qwen3-TTS-12Hz-0.6B-CustomVoice-GGUF)（元: [Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice)） | `Qwen3-TTS-12Hz-0.6B-CustomVoice-Q8_0.gguf`（1.21GB） | 固定の 9 話者 | 軽い（VRAM 約 1.4GB）。<br>`steps` は使わない。<br>感情の指示（`instructions`）は受け付けない | Apache-2.0 |
 | `qwen3-tts-1.7b` | [Qwen3-TTS-12Hz 1.7B CustomVoice](https://huggingface.co/sakasegawa/Qwen3-TTS-12Hz-1.7B-CustomVoice-GGUF)（元: [Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)） | `Qwen3-TTS-12Hz-1.7B-CustomVoice-Q8_0.gguf`（2.29GB） | 固定の 9 話者 | VRAM 約 2.5GB。<br>話し方の指示（`instructions`）で感情を乗せられる | Apache-2.0 |
 
-VRAM の数字は、speech.cpp の docs にある RTX 2080（Vulkan、Q8_0）の値からの**見積もり**で、このアプリでの実測ではありません。\
+VRAM の数字は、speech.cpp の docs にある RTX 2080（Vulkan、Q8_0）の値からの**見積もり**で、このアプリでの実測ではありません（v5 PDD だけは、RTX 5060 Laptop で起動して合成したあとの増分の実測です）。\
 `irodori-tts-large` を選ぶと、同梱の LLM の VRAM の余白（`--fit-target`）を、その分（約 1.7GB）だけ自動で増やします（LLM の GPU 層が減って、返答が遅くなります）。
+
+**Irodori-TTS v5 Small PDD**:
+- speech.cpp **v0.19.0 以降**で動きます。この版の `setup.bat` は v0.19.0 を入れます。コードだけ更新して `setup.bat` を再実行していない PC では、設定画面で選ぶと「setup.bat をもう一度実行してください」と出ます（取得もしません）。
+- 声は v4.1 と同じコーデックなので、`tts\voices\` の参照音声（WAV・`*.voice.gguf`）がそのまま使えます。
+- v5 は**絵文字を読みません**。文中の英語のタグ（`[cheerful]`・`[giggle]`・`[pause]` など）で話し方を決め、タグの無い文は平板に読みます。そこで、表情タグと話し方の絵文字を、タグに置き換えて渡します（「感情を声に乗せる」）。
+- `steps` は受け付けません（送ると 400。モデルの 4 / 2 step で動きます）。設定画面の num_steps は使われません。
+- Voice Design（参照音声なしで、声を文章で描く）は、v5 では `voice_caption` で渡します（v4 は `instructions`）。v5 の `instructions` は「話し方」だけです。
 
 **Qwen3-TTS（CustomVoice）の声**:
 - モデルが持つ 9 話者から選びます: `ono_anna`（日本語・女性。既定）、`aiden`・`ryan`（英語・男性）、`serena`・`vivian`（中国語・女性）、`dylan`・`eric`・`uncle_fu`（中国語・男性）、`sohee`（韓国語・女性）。\
@@ -503,7 +512,7 @@ VRAM の数字は、speech.cpp の docs にある RTX 2080（Vulkan、Q8_0）の
 
 ### 切り替え方
 
-- **設定画面の「声」タブ**の上の「音声合成エンジン」で、エンジン（自動 / Python 版 / speech.cpp）とモデル（speech.cpp 版のとき `irodori-tts-mf` / `irodori-tts` / `irodori-tts-large` / `qwen3-tts-0.6b` / `qwen3-tts-1.7b`）を選んで、「保存して適用」を押します。\
+- **設定画面の「声」タブ**の上の「音声合成エンジン」で、エンジン（自動 / Python 版 / speech.cpp）とモデル（speech.cpp 版のとき `irodori-tts-mf` / `irodori-tts` / `irodori-tts-v5-pdd4` / `irodori-tts-v5-pdd2` / `irodori-tts-large` / `qwen3-tts-0.6b` / `qwen3-tts-1.7b`）を選んで、「保存して適用」を押します。\
   未取得のモデルは、サイズを出して確認したあとで取得します（進捗・キャンセル・SHA-256 の検証つき）。\
   変えたときは TTS だけが再起動します。
 - `setup.bat --tts auto|python|speechcpp|both`: 既定の `auto` は Python 版です。\
@@ -526,7 +535,9 @@ koemado は、LLM が文の先頭に出す表情タグ（`[face:joy]` など）�
 **会話画面の字幕、デスクトップのキャラの吹き出し、会話の記録（SQLite）、記憶には、絵文字は出ません**（TTS の入力を作ったあとで、取り除きます）。\
 Python 版と speech.cpp 版の Irodori の、どちらの TTS でも効きます（speech.cpp 版の tokenizer も絵文字を受け付けることを確認しました）。\
 Qwen3-TTS は絵文字を読めないので、絵文字は取り除き、1.7B だけ感情を話し方の指示（`instructions`）にして渡します（0.6B は感情が乗りません。「音声合成（TTS）」の「追加のモデル」）。\
-`irodori-tts-large` で絵文字が効くかは、まだ確かめていません。
+`irodori-tts-large` で絵文字が効くかは、まだ確かめていません。\
+**Irodori v5 PDD**（`irodori-tts-v5-pdd4` / `pdd2`）は絵文字を読まないので、方式 A の表情は文の先頭の英語のタグ（joy → `[cheerful and friendly]`、fun → `[cheerful and energetic]`、surprised → `[amazed]`、sorrow → `[disappointed]`、angry → `[annoyed]`、neutral → `[friendly, explanatory]`）に、方式 B の絵文字は文中のタグ（🤭 → `[giggle]`、⏸️ → `[pause]`、😮‍💨 → `[sigh]` など）に置き換えます（`voice_emotion.py` の `V5_FACE_TAGS`・`V5_EMOJI_TAGS`）。\
+v5 はタグが無いと平板に読むので、方式 A を切ったときや表情が無いときも、`[friendly, explanatory]` を付けます。強さは使いません。
 
 ### 方式 A: 表情タグ → 絵文字（既定でオン）
 
@@ -757,7 +768,7 @@ AIAvatarKit は、LLM の文を `[face:joy]` などのタグつき（`styled_tex
 
 ![声](docs/screenshots/settings_voice.png)
 
-**声**: 音声合成エンジン（speech.cpp / Python 版）とモデル（`irodori-tts-mf` / `irodori-tts` / `irodori-tts-large` / `qwen3-tts-0.6b` / `qwen3-tts-1.7b`）の選択、参照音声（`tts/voices/`。Qwen3-TTS のときは、モデルの 9 話者）の一覧と試聴、切り替え（**次の発話から反映。再起動不要**）。\
+**声**: 音声合成エンジン（speech.cpp / Python 版）とモデル（`irodori-tts-mf` / `irodori-tts` / `irodori-tts-v5-pdd4` / `irodori-tts-v5-pdd2` / `irodori-tts-large` / `qwen3-tts-0.6b` / `qwen3-tts-1.7b`）の選択、参照音声（`tts/voices/`。Qwen3-TTS のときは、モデルの 9 話者）の一覧と試聴、切り替え（**次の発話から反映。再起動不要**）。\
 参照音声を追加・削除すると、speech.cpp の TTS が自動で再起動します（詳しくは「音声合成（TTS）」の節）。\
 参照音声のアップロード（wav / flac / mp3 / ogg / opus。m4a / aac / webm はこの環境で読めないので不可）。\
 Voice Design（キャプション + seed で候補を作り、試聴して気に入ったら保存）。\
@@ -1019,7 +1030,7 @@ LLM タブの外部サーバーで「ツール呼び出しを使う」をオフ�
 
 ## Irodori-TTS の倫理的な制限（要約）
 
-Irodori-TTS（v4.1 Small は MIT ライセンス。v4 Large は Gemma Terms of Use）には、ライセンスに加えて次の利用上の制限があります。\
+Irodori-TTS（v4.1 Small と v5 Small PDD は MIT ライセンス。v4 Large は Gemma Terms of Use）には、ライセンスに加えて次の利用上の制限があります。\
 このプロジェクトでも守ってください。
 
 1. **なりすまし禁止**: 声優・有名人・公人など、実在の個人の声を、本人の明確な同意なしにクローン・模倣しない。
@@ -1047,6 +1058,7 @@ Irodori-TTS（v4.1 Small は MIT ライセンス。v4 Large は Gemma Terms of U
 | [Irodori-TTS](https://github.com/Aratako/Irodori-TTS) / [Irodori-TTS-Server](https://github.com/Aratako/Irodori-TTS-Server) | 音声合成（既定は Python 版。speech.cpp 版は選択肢） | MIT |
 | [Irodori-TTS v4.1 Small（GGUF、sakasegawa）](https://huggingface.co/sakasegawa/Irodori-TTS-v4.1-Small-GGUF) / [MF 版](https://huggingface.co/sakasegawa/Irodori-TTS-v4.1-Small-MF-GGUF) | TTS のモデル（任意。speech.cpp 用） | MIT（倫理的な制限あり。コーデック（DACVAE）も MIT / Apache-2.0） |
 | [Irodori-TTS v4 Large（GGUF、sakasegawa）](https://huggingface.co/sakasegawa/Irodori-TTS-v4-Large-GGUF)（元: [Aratako/Irodori-TTS-v4-Large](https://huggingface.co/Aratako/Irodori-TTS-v4-Large)） | TTS のモデル（任意。speech.cpp 用） | **Gemma Terms of Use**（商用利用可。[Gemma Prohibited Use Policy](https://ai.google.dev/gemma/prohibited_use_policy) を利用者にも守らせる）+ Irodori の倫理的な制限。コーデックは MIT / Apache-2.0 |
+| [Irodori-TTS v5 Small PDD 4step](https://huggingface.co/dena-ai/Irodori-TTS-v5-Small-PDD-4step) / [2step](https://huggingface.co/dena-ai/Irodori-TTS-v5-Small-PDD-2step)（DeNA。GGUF: sakasegawa） | TTS のモデル（任意。speech.cpp 用） | MIT（© DeNA。元の Irodori-TTS v5 Small は Aratako、MIT。倫理的な制限あり。コーデックと蒸留したデコーダも MIT / Apache-2.0） |
 | [Qwen3-TTS-12Hz CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice) 0.6B / 1.7B（GGUF: sakasegawa） | TTS のモデル（任意。speech.cpp 用。固定の 9 話者） | Apache-2.0（© Alibaba Qwen） |
 | [Irodori-TTS-v4.1-Small（量子化）](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small-Quantized) | TTS のモデル | MIT（倫理的な制限あり） |
 | [Semantic-DACVAE-Japanese-32dim](https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim) / [DACVAE](https://github.com/facebookresearch/dacvae) | TTS の codec | MIT / Apache-2.0 |
