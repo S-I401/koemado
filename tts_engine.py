@@ -4,11 +4,13 @@ setup.py / ctl.py / supervisor.py / 設定画面 / app/run.py が共有する。
 エンジン:
   python     Irodori-TTS-Server（Python 3.10 + PyTorch CUDA。int8）。既定（声がいちばんミオらしいと、試聴で決めた）
   speechcpp  speech.cpp（MIT）の `speech serve`。Vulkan の GPU で動く。速く、VRAM が少なく、Python も PyTorch も不要。選べる
-             動かせるモデル: Irodori-TTS（Small・Small MF・v4 Large。参照音声の声）と Qwen3-TTS（CustomVoice 0.6B・1.7B。固定の 9 話者）
+             動かせるモデル: Irodori-TTS（Small・Small MF・v4 Large・v5 Small PDD 4 step / 2 step。参照音声の声）と
+             Qwen3-TTS（CustomVoice 0.6B・1.7B。固定の 9 話者）
 
 設定（config/settings.json の "tts"）の engine は "auto" が既定: Python 版が導入済みなら Python 版、未導入なら speech.cpp（使えるとき）。
 speechcpp を選んだときに使えない（vulkan-1.dll が無い・speech.exe や GGUF が未導入）なら Python 版（導入済みなら）。
-Qwen3-TTS と Irodori-TTS v4 Large は speech.cpp でしか動かない（speechcpp_only）ので、engine が auto でも speech.cpp で動かす。
+Qwen3-TTS・Irodori-TTS v4 Large・v5 PDD は speech.cpp でしか動かない（speechcpp_only）ので、engine が auto でも speech.cpp で動かす。
+min_speechcpp のあるモデル（v5 PDD は v0.19.0 以降）は、導入済みの speech.cpp が古い（setup.bat を再実行していない）と動かさない。
 声には 2 種類ある（voice_kind）:
   reference  参照音声（tts/voices/ の wav と *.voice.gguf）。speech.cpp には起動時に --add-voice で渡す。起動後に増やした声は、TTS の再起動で使える
   speakers   モデルが持つ名前つきの話者（Qwen3-TTS の 9 人）。参照音声での声の複製はできない（--add-voice もしない）
@@ -18,13 +20,16 @@ from pathlib import Path
 
 import stt_engine
 
-# ---- GGUF（speech.cpp v0.18.1 のカタログと同じ。speech models --json の revision / sha256）----
+# ---- GGUF（speech.cpp v0.19.0 のカタログと同じ。speech models --json の revision / sha256）----
 # type: このアプリが使う重みの種類。サイズは MB でなくバイト。mf = MeanFlow（4 steps で速い）、rf = Rectified Flow（steps 指定。Python 版と同じモデル）
 # voice_kind: reference（参照音声）/ speakers（モデルが持つ名前つきの話者。speakers に一覧、default_speaker に既定）
 # fields: POST /v1/audio/speech に送ってよい項目（speech.cpp は知らない項目を unsupported_parameter（400）で拒否する）。
-#   steps = ステップ数、seed、instructions = 声・話し方の指示（Irodori のキャプション / Qwen3-TTS 1.7B の instruct）
-# emotion: 感情の乗せ方。emoji（文に絵文字を入れる。Irodori）/ instructions（instructions に話し方を書く。Qwen3-TTS 1.7B）/ none（なし。Qwen3-TTS 0.6B）
-# vram_mib: speech.cpp の docs の RTX 2080（Vulkan）での VRAM（Q8_0）を MiB にして丸めた見積もり（このアプリでの実測ではない）
+#   steps = ステップ数、seed、instructions = 声・話し方の指示（Irodori v4 のキャプション / Qwen3-TTS 1.7B の instruct）、
+#   voice_caption = 参照音声なし（voice none）の声を言葉で描く（Irodori v5。v5 の instructions は話し方だけ）
+# emotion: 感情の乗せ方。emoji（文に絵文字を入れる。Irodori v4）/ tags（文に英語のタグを入れる。Irodori v5）/
+#   instructions（instructions に話し方を書く。Qwen3-TTS 1.7B）/ none（なし。Qwen3-TTS 0.6B）
+# vram_mib: speech.cpp の docs の RTX 2080（Vulkan）での VRAM（Q8_0）を MiB にして丸めた見積もり（このアプリでの実測ではない）。
+#   v5 PDD は RTX 5060 Laptop（Vulkan、Q8_0）で、起動して合成したあとの GPU 全体の使用量の増分（約 2,030MiB）を丸めた実測
 TTS_MODELS = {
     "irodori-tts-mf": {
         "label": "irodori-tts-mf（MeanFlow・速い）", "short": "Irodori-TTS v4.1 Small MF",
@@ -67,6 +72,32 @@ TTS_MODELS = {
         "voice_kind": "reference", "speechcpp_only": True,
         "fields": ("steps", "seed", "instructions"), "emotion": "emoji", "vram_mib": 4500,
         "note": "品質重視。Small の 2〜4 倍遅く、VRAM を約 4.5GB 使う。自動では選ばれない",
+    },
+    # Irodori-TTS v5 Small を DeNA が PDD（Parallel Decoding Distillation）で 4 step・2 step に蒸留したもの（MIT）。speech.cpp v0.19.0 以降で動く。
+    # v5 は絵文字を読まず、文中の英語のタグ（[cheerful] など）で話し方を決める（タグが無いと平板に読む）ので、感情は emotion = "tags"。
+    # steps は受け付けない（自分の 4 / 2 step で動く。送ると 400）。instructions は v5 では「話し方」だけ（声は参照音声で決まる）。
+    # 参照音声・*.voice.gguf は v4.1 と同じコーデックなので、tts/voices の声をそのまま使える。Python 版（v4.1）では動かない
+    "irodori-tts-v5-pdd4": {
+        "label": "irodori-tts-v5-pdd4（v5 Small PDD 4 step・速く正確）", "short": "Irodori-TTS v5 Small PDD 4step",
+        "repo": "sakasegawa/Irodori-TTS-v5-Small-PDD-4step-GGUF", "revision": "555e378bc9b97d75ea17888bfc2c03dcd256d479",
+        "files": {
+            "q8_0": {"file": "Irodori-TTS-1.3B-PDD-4step-v5-Q8_0.gguf", "size_bytes": 1759757216, "sha256": "33b87bec3b9bcc7d777b7ecdaebd2b987584883098e119949f9aaf40cb3ad25d"},
+        },
+        "steps_setting": None, "default_steps": None, "upstream": "dena-ai/Irodori-TTS-v5-Small-PDD-4step",
+        "license": "MIT", "credit": "DeNA（元のモデルは Aratako の Irodori-TTS v5 Small）", "voice_kind": "reference", "speechcpp_only": True,
+        "min_speechcpp": "0.19.0", "fields": ("seed", "instructions", "voice_caption"), "emotion": "tags", "vram_mib": 2000,
+        "note": "v5 を 4 step に蒸留。v5（40 step）と同じくらい正確に読み、速い。感情は英語のタグで乗せる",
+    },
+    "irodori-tts-v5-pdd2": {
+        "label": "irodori-tts-v5-pdd2（v5 Small PDD 2 step・最速）", "short": "Irodori-TTS v5 Small PDD 2step",
+        "repo": "sakasegawa/Irodori-TTS-v5-Small-PDD-2step-GGUF", "revision": "e74afc94f947742e59ffbbcd85f5ce6c851b72a5",
+        "files": {
+            "q8_0": {"file": "Irodori-TTS-1.3B-PDD-2step-v5-Q8_0.gguf", "size_bytes": 1759669920, "sha256": "de80a83609274d9808ea59ddcafdf5ec6208b5e7c73aa273493a7b4250f59976"},
+        },
+        "steps_setting": None, "default_steps": None, "upstream": "dena-ai/Irodori-TTS-v5-Small-PDD-2step",
+        "license": "MIT", "credit": "DeNA（元のモデルは Aratako の Irodori-TTS v5 Small）", "voice_kind": "reference", "speechcpp_only": True,
+        "min_speechcpp": "0.19.0", "fields": ("seed", "instructions", "voice_caption"), "emotion": "tags", "vram_mib": 2000,
+        "note": "v5 を 2 step に蒸留。短い文を少しでも早く返したいとき向け。4 step より声の自然さがやや落ち、長く続く文では言葉が崩れることがある",
     },
     # Qwen3-TTS-12Hz CustomVoice（Apache-2.0）。日本語を含む 10 言語、固定の 9 話者。参照音声での声の複製はできない（--add-voice もしない）。
     # steps は受け付けない（送ると unsupported_parameter）。instructions は 1.7B だけ（0.6B に送ると 400）。出力は 24kHz
@@ -136,6 +167,16 @@ def model_present(root, key: str, typ: str | None = None) -> bool:
     return p.is_file() and p.stat().st_size == model_file(key, typ)["size_bytes"]
 
 
+def speechcpp_new_enough(root, key: str) -> tuple[bool, str]:
+    """そのモデルを、導入済みの speech.cpp で動かせるか（min_speechcpp のあるモデルだけ確かめる）。
+    コードだけ更新して setup.bat を再実行していない PC は、speech.cpp が古いままなので、新しい版で足されたモデルは起動に失敗する"""
+    need = TTS_MODELS[key].get("min_speechcpp")
+    if not need or stt_engine.speechcpp_current(root):
+        return True, ""
+    return False, (f"{TTS_MODELS[key]['short']} は speech.cpp v{need} 以降で動きます。導入済みの speech.cpp が古いので、"
+                   f"setup.bat をもう一度実行して speech.cpp を v{stt_engine.SPEECHCPP['version']} にしてください。")
+
+
 def python_installed(root) -> bool:
     return (Path(root) / "tts" / ".venv" / ".setup_ok").exists()
 
@@ -189,6 +230,8 @@ def resolve(cfg: dict, settings: dict, root) -> dict:
         ok, why = stt_engine.speechcpp_usable(root)
         if ok and not model_present(root, key):
             ok, why = False, f"{TTS_MODELS[key]['short']} の GGUF（{model_file(key)['file']}）が未取得です。"
+        if ok:
+            ok, why = speechcpp_new_enough(root, key)
         if not ok:
             if python_installed(root):
                 engine, fallback = "python", why + "Python 版の Irodori-TTS-Server で動かします。"
@@ -224,7 +267,7 @@ def steps_for(settings: dict, key: str) -> int | None:
 
 
 def emotion_mode(r: dict) -> str:
-    """感情の乗せ方。emoji（Irodori / Python 版）/ instructions（Qwen3-TTS 1.7B）/ none（Qwen3-TTS 0.6B）"""
+    """感情の乗せ方。emoji（Irodori v4 / Python 版）/ tags（Irodori v5 PDD）/ instructions（Qwen3-TTS 1.7B）/ none（Qwen3-TTS 0.6B）"""
     if r["engine"] == "python":
         return "emoji"
     return r["model"].get("emotion", "emoji")
@@ -266,13 +309,18 @@ def health(cfg: dict, settings: dict, root) -> tuple[str, str | None]:
 def speech_body(text: str, voice: str, steps: int | None, seed=None, caption: str | None = None, model_key: str | None = None) -> dict:
     """speech.cpp の POST /v1/audio/speech の本文（model は送らない。起動中のモデルを使う）。
     speech.cpp は知らない項目を 400（unsupported_parameter）で拒否するので、モデルが受け付ける項目（fields）だけを入れる。
-    model_key を省くと、Irodori と同じ（steps・seed・instructions）"""
+    model_key を省くと、Irodori v4 と同じ（steps・seed・instructions）。
+    caption は、v4 では instructions（声と話し方）。v5（voice_caption を受け付けるモデル）では、参照音声なし（voice none）のとき
+    voice_caption（声。Voice Design）にし、参照音声があるときは instructions（話し方）にする（v5 は参照音声つきの voice_caption を拒否する）"""
     fields = TTS_MODELS[model_key]["fields"] if model_key else ("steps", "seed", "instructions")
     body = {"input": text, "voice": voice, "response_format": "wav"}
     if "steps" in fields and steps is not None:
         body["steps"] = int(steps)
     if "seed" in fields and seed is not None:
         body["seed"] = int(seed)
-    if "instructions" in fields and caption:
-        body["instructions"] = caption
+    if caption:
+        if "voice_caption" in fields and voice == "none":
+            body["voice_caption"] = caption
+        elif "instructions" in fields:
+            body["instructions"] = caption
     return body

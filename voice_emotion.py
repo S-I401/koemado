@@ -6,6 +6,9 @@ Irodori v4.1 は、入力文に絵文字を入れると、話し方・感情を�
 方式 A: LLM が文の先頭に出す表情タグ（[face:joy] など。AIAvatarKit が styled_text に持つ）を、対応表で絵文字にして、TTS への入力の先頭に付ける。
 方式 B: LLM が話し方の絵文字を文中に入れる（システムプロンプトに、使ってよい一覧を入れる）。使ってよいもの以外は、TTS に渡す前に取り除く。
 LLM が文中に絵文字を入れた文には、方式 A の絵文字は付けない。
+
+Irodori v5（PDD）は絵文字を読まないので、方式 A・B とも英語のタグ（[cheerful] など）にする（tts_text_v5）。
+Qwen3-TTS は絵文字を読めないので、絵文字を取り除き、1.7B だけ感情を話し方の指示（instructions）にする（tts_text_and_instruction）。
 """
 import re
 
@@ -165,6 +168,38 @@ def tts_text_and_instruction(text: str, style_info: dict | None, cfg: dict, with
             if ph:
                 phrases.append(("とても" if int(fe.get("strength") or 1) >= 2 else "") + ph)
     return strip_all(text) or "", _instruction_text(phrases)
+
+
+# ---- Irodori v5（speech.cpp の irodori-tts-v5-pdd4 / pdd2）: 絵文字は読まず、文中の英語のタグ（[cheerful] など）で話し方を決める。
+# タグが無い文は平板に読むので、文の先頭に、表情に合わせたタグを必ず 1 つ付ける（speech.cpp の docs の Irodori-TTS v5）----
+# 方式 A の表情タグ → v5 のタグ（neutral にも付ける）
+V5_FACE_TAGS = {
+    "neutral": "[friendly, conversational]", "joy": "[cheerful and friendly]", "fun": "[cheerful and energetic]",
+    "surprised": "[amazed]", "sorrow": "[disappointed]", "angry": "[annoyed]",
+}
+# 方式 B の話し方の絵文字 → v5 のタグ（文中の、その位置に置く）
+V5_EMOJI_TAGS = {
+    "🤭": "[giggle]", "😏": "[teasing]", "🥺": "[hesitant]", "🫶": "[gentle]", "😭": "[crying]", "😪": "[drowsy]",
+    "⏸️": "[pause]", "😰": "[flustered]", "😆": "[delighted]", "😠": "[angry]", "😲": "[astonished]", "😟": "[concerned]",
+    "🫣": "[embarrassed]", "🙄": "[exasperated]", "😊": "[cheerful]", "😎": "[confident]", "👌": "[agreeable]",
+    "🙏": "[pleading]", "😌": "[relieved]", "🤔": "[contemplative]", "😮‍💨": "[sigh]",
+}
+_V5_EMOJI_BY_KEY = {_key(e): t for e, t in V5_EMOJI_TAGS.items()}
+
+
+def tts_text_v5(text: str, style_info: dict | None, cfg: dict) -> str:
+    """Irodori v5 に渡す文。文中の使ってよい絵文字（方式 B）はタグに置き換え（方式 B が切れていれば取り除く）、ほかの絵文字は取り除く。
+    文がタグで始まらなければ、表情（方式 A）のタグを先頭に付ける。方式 A が切れているとき・表情が無いとき・対応表を空にした表情は、
+    neutral のタグにする（v5 はタグが無いと平板に読むため）。強さ（strength）は v5 では使わない"""
+    inline = cfg["inline_emoji"].get("enabled")
+    text = EMOJI_RE.sub(lambda m: (_V5_EMOJI_BY_KEY.get(_key(m.group(0)), "") if inline else ""), text or "").strip()
+    if text.startswith("["):
+        return text
+    fe = cfg["face_emoji"]
+    face = parse_face((style_info or {}).get("styled_text"))
+    use = (fe.get("enabled") and face in V5_FACE_TAGS
+           and (face == "neutral" or bool((fe.get("map") or {}).get(face))))
+    return V5_FACE_TAGS[face if use else "neutral"] + text
 
 
 def prompt_section() -> str:

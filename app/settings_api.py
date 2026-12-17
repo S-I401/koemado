@@ -35,6 +35,7 @@ import display_env
 import settings_store as ss  # noqa: E402
 import stt_engine  # noqa: E402
 import tts_engine  # noqa: E402
+import voice_emotion  # noqa: E402
 import tools_store as ts  # noqa: E402
 
 # run.py が起動時に埋める: 実際に登録されたツール・MCP の接続状態（設定画面の表示用。起動中は変わらない）
@@ -164,6 +165,8 @@ async def tts_synth(text: str, voice: str, num_steps: int, caption: str | None =
     if res["engine"] == "speechcpp":
         # MeanFlow は steps が少ない（mf_steps）。画面の num_steps は rf と Python 版のもの。Qwen3-TTS は steps を受け付けない（speech_body が入れない）
         steps = tts_engine.steps_for(s, res["model_key"]) if res["model_key"] == "irodori-tts-mf" else num_steps
+        if tts_engine.emotion_mode(res) == "tags" and not text.startswith("["):
+            text = voice_emotion.V5_FACE_TAGS["neutral"] + text     # Irodori v5 はタグが無いと平板に読むので、試聴も会話と同じく neutral のタグを付ける
         body = tts_engine.speech_body(text, voice, steps, seed, (caption or "")[:tts_engine.CAPTION_MAX_CHARS * 2] or None, res["model_key"])
     else:
         irodori = {"num_steps": num_steps}
@@ -455,11 +458,11 @@ def make_router(page_path: Path) -> APIRouter:
 
     def _tts_voice_view(res: dict) -> dict:
         """声のタブの出し分け用。kind = reference（参照音声の一覧）/ speakers（モデルが持つ名前つきの話者の一覧。参照音声は使えない）"""
-        out = {"kind": res["voice_kind"], "model": res["model_key"], "label": res["model"]["short"], "speakers": []}
+        out = {"kind": res["voice_kind"], "model": res["model_key"], "label": res["model"]["short"], "speakers": [],
+               "emotion": tts_engine.emotion_mode(res), "uses_steps": res["engine"] == "python" or res["model"]["steps_setting"] is not None}
         if res["voice_kind"] == "speakers":
             out["speakers"] = [{"id": k, "lang": v["lang"], "gender": v["gender"], "desc": v["desc"]} for k, v in res["speakers"].items()]
             out["default_speaker"] = res["model"].get("default_speaker")
-            out["emotion"] = res["model"].get("emotion", "none")
         return out
 
     # ---- 状態 ----
@@ -1282,6 +1285,10 @@ def make_router(page_path: Path) -> APIRouter:
             "speechcpp": {"installed": stt_engine.speechcpp_installed(ROOT), "version": stt_engine.SPEECHCPP["version"], "license": stt_engine.SPEECHCPP["license"],
                           "home": stt_engine.SPEECHCPP["home"]},
             "faster_whisper_installed": stt_engine.fw_installed(ROOT),
+            "haas_ternary": {"installed": stt_engine.haas_installed(ROOT), "label": stt_engine.HAAS_TERNARY["label"], "short": stt_engine.HAAS_TERNARY["short"],
+                             "cer": stt_engine.HAAS_TERNARY["cer"], "cer_set": stt_engine.HAAS_TERNARY["cer_set"], "license": stt_engine.HAAS_TERNARY["license"],
+                             "credit": stt_engine.HAAS_TERNARY["credit"], "repo": stt_engine.HAAS_TERNARY["repo"], "upstream": stt_engine.HAAS_TERNARY["upstream"],
+                             "size_bytes": sum(f["size"] for f in stt_engine.HAAS_TERNARY["files"])},
             "devices": devs, "devices_error": devs_why,
             "profile": c.get("profile"),
             "auto_device": {k: stt_engine.auto_device(c.get("profile"), k) for k in stt_engine.MODELS},
@@ -1311,6 +1318,9 @@ def make_router(page_path: Path) -> APIRouter:
         if new["engine"] == "faster-whisper":
             if not stt_engine.fw_installed(ROOT):
                 raise HTTPException(400, "faster-whisper が導入されていません。setup.bat --stt both を実行すると追加できます。")
+        elif new["engine"] == "haas-ternary":
+            if not stt_engine.haas_installed(ROOT):
+                raise HTTPException(400, "Haas-ja Ternary が導入されていません。setup.bat --stt-haas-ternary を実行すると追加できます（PyTorch の CPU 版を含めて約 0.9GB）。")
         else:
             ok, why = stt_engine.speechcpp_usable(ROOT)
             if not ok:
@@ -1452,6 +1462,9 @@ def make_router(page_path: Path) -> APIRouter:
             if not ok:
                 if new["engine"] == "speechcpp" or tts_engine.TTS_MODELS[new["model"]]["speechcpp_only"] or not tts_engine.python_installed(ROOT):
                     raise HTTPException(400, why + ("（このモデルは speech.cpp でしか動きません）" if tts_engine.TTS_MODELS[new["model"]]["speechcpp_only"] else ""))
+            elif not tts_engine.speechcpp_new_enough(ROOT, new["model"])[0]:
+                # 導入済みの speech.cpp が古く、このモデル（v5 PDD など）を動かせない。取得する前に止める
+                raise HTTPException(400, tts_engine.speechcpp_new_enough(ROOT, new["model"])[1])
             elif not tts_engine.model_present(ROOT, new["model"]):
                 m = tts_engine.TTS_MODELS[new["model"]]
                 f = tts_engine.model_file(new["model"])
