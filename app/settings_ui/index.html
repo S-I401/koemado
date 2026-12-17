@@ -609,7 +609,7 @@ function renderVoices() {
   const ve = $("veModeNote");
   ve.hidden = !sp && tv.emotion !== "tags";
   ve.textContent = tv.emotion === "tags"
-    ? tv.label + " は絵文字を読まず、英語のタグで話し方を決めます。方式 A の表情は文の先頭のタグ（例: 喜び → [cheerful and friendly]）に、方式 B の絵文字は文中のタグ（例: 🤭 → [giggle]、⏸️ → [pause]）に置き換えて渡します。v5 はタグが無いと平板に読むので、方式 A を切ったときや表情が無いときも [friendly, explanatory] を付けます。強さと、対応表の絵文字の中身は使いません（対応表を空にした表情は、neutral のタグになります）。steps は使いません（モデルが決めた 4 / 2 step で動きます）。"
+    ? tv.label + " は絵文字を読まず、英語のタグで話し方を決めます。方式 A の表情は文の先頭のタグ（例: 喜び → [cheerful and friendly]）に、方式 B の絵文字は文中のタグ（例: 🤭 → [giggle]、⏸️ → [pause]）に置き換えて渡します。v5 はタグが無いと平板に読むので、方式 A を切ったときや表情が無いときも [friendly, conversational] を付けます。強さと、対応表の絵文字の中身は使いません（対応表を空にした表情は、neutral のタグになります）。steps は使いません（モデルが決めた 4 / 2 step で動きます）。"
     : !sp ? "" : tv.emotion === "instructions"
     ? "Qwen3-TTS 1.7B は絵文字を読めないので、絵文字は取り除き、感情は「話し方の指示（instructions。例: 嬉しそうに弾んだ声で話してください。）」にして渡します（下の設定のうち、方式 A・B の on/off と強さは効きます。絵文字の対応表は、既定の表情だけが指示に変わります）。"
     : "Qwen3-TTS 0.6B は話し方の指示を受け付けないので、感情は声に乗りません（絵文字は取り除いてから読み上げます）。感情を乗せたいときは、1.7B か Irodori を選んでください。";

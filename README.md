@@ -550,8 +550,8 @@ koemado は、LLM が文の先頭に出す表情タグ（`[face:joy]` など）�
 Python 版と speech.cpp 版の Irodori の、どちらの TTS でも効きます（speech.cpp 版の tokenizer も絵文字を受け付けることを確認しました）。\
 Qwen3-TTS は絵文字を読めないので、絵文字は取り除き、1.7B だけ感情を話し方の指示（`instructions`）にして渡します（0.6B は感情が乗りません。「音声合成（TTS）」の「追加のモデル」）。\
 `irodori-tts-large` で絵文字が効くかは、まだ確かめていません。\
-**Irodori v5 PDD**（`irodori-tts-v5-pdd4` / `pdd2`）は絵文字を読まないので、方式 A の表情は文の先頭の英語のタグ（joy → `[cheerful and friendly]`、fun → `[cheerful and energetic]`、surprised → `[amazed]`、sorrow → `[disappointed]`、angry → `[annoyed]`、neutral → `[friendly, explanatory]`）に、方式 B の絵文字は文中のタグ（🤭 → `[giggle]`、⏸️ → `[pause]`、😮‍💨 → `[sigh]` など）に置き換えます（`voice_emotion.py` の `V5_FACE_TAGS`・`V5_EMOJI_TAGS`）。\
-v5 はタグが無いと平板に読むので、方式 A を切ったときや表情が無いときも、`[friendly, explanatory]` を付けます。強さは使いません。
+**Irodori v5 PDD**（`irodori-tts-v5-pdd4` / `pdd2`）は絵文字を読まないので、方式 A の表情は文の先頭の英語のタグ（joy → `[cheerful and friendly]`、fun → `[cheerful and energetic]`、surprised → `[amazed]`、sorrow → `[disappointed]`、angry → `[annoyed]`、neutral → `[friendly, conversational]`）に、方式 B の絵文字は文中のタグ（🤭 → `[giggle]`、⏸️ → `[pause]`、😮‍💨 → `[sigh]` など）に置き換えます（`voice_emotion.py` の `V5_FACE_TAGS`・`V5_EMOJI_TAGS`）。\
+v5 はタグが無いと平板に読むので、方式 A を切ったときや表情が無いときも、`[friendly, conversational]` を付けます。強さは使いません。
 
 ### 方式 A: 表情タグ → 絵文字（既定でオン）
 

@@ -174,7 +174,7 @@ def tts_text_and_instruction(text: str, style_info: dict | None, cfg: dict, with
 # タグが無い文は平板に読むので、文の先頭に、表情に合わせたタグを必ず 1 つ付ける（speech.cpp の docs の Irodori-TTS v5）----
 # 方式 A の表情タグ → v5 のタグ（neutral にも付ける）
 V5_FACE_TAGS = {
-    "neutral": "[friendly, explanatory]", "joy": "[cheerful and friendly]", "fun": "[cheerful and energetic]",
+    "neutral": "[friendly, conversational]", "joy": "[cheerful and friendly]", "fun": "[cheerful and energetic]",
     "surprised": "[amazed]", "sorrow": "[disappointed]", "angry": "[annoyed]",
 }
 # 方式 B の話し方の絵文字 → v5 のタグ（文中の、その位置に置く）

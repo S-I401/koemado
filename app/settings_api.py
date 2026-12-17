@@ -35,6 +35,7 @@ import display_env
 import settings_store as ss  # noqa: E402
 import stt_engine  # noqa: E402
 import tts_engine  # noqa: E402
+import voice_emotion  # noqa: E402
 import tools_store as ts  # noqa: E402
 
 # run.py が起動時に埋める: 実際に登録されたツール・MCP の接続状態（設定画面の表示用。起動中は変わらない）
@@ -164,6 +165,8 @@ async def tts_synth(text: str, voice: str, num_steps: int, caption: str | None =
     if res["engine"] == "speechcpp":
         # MeanFlow は steps が少ない（mf_steps）。画面の num_steps は rf と Python 版のもの。Qwen3-TTS は steps を受け付けない（speech_body が入れない）
         steps = tts_engine.steps_for(s, res["model_key"]) if res["model_key"] == "irodori-tts-mf" else num_steps
+        if tts_engine.emotion_mode(res) == "tags" and not text.startswith("["):
+            text = voice_emotion.V5_FACE_TAGS["neutral"] + text     # Irodori v5 はタグが無いと平板に読むので、試聴も会話と同じく neutral のタグを付ける
         body = tts_engine.speech_body(text, voice, steps, seed, (caption or "")[:tts_engine.CAPTION_MAX_CHARS * 2] or None, res["model_key"])
     else:
         irodori = {"num_steps": num_steps}

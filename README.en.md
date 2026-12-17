@@ -507,8 +507,8 @@ koemado puts the LLM's expression tag (such as `[face:joy]`) and the emoji the L
 It works with both the Python and the speech.cpp Irodori TTS (we confirmed that speech.cpp's tokenizer accepts emoji).
 Qwen3-TTS cannot read emoji, so the emoji are removed, and only the 1.7B model turns the emotion into a speaking-style instruction (`instructions`); the 0.6B model gets no emotion (see "More models" under "Speech synthesis (TTS)").
 We have not yet checked whether emoji work with `irodori-tts-large`.
-**Irodori v5 PDD** (`irodori-tts-v5-pdd4` / `pdd2`) does not read emoji, so method A's faces become an English tag at the start of the sentence (joy → `[cheerful and friendly]`, fun → `[cheerful and energetic]`, surprised → `[amazed]`, sorrow → `[disappointed]`, angry → `[annoyed]`, neutral → `[friendly, explanatory]`) and method B's emoji become tags in place (🤭 → `[giggle]`, ⏸️ → `[pause]`, 😮‍💨 → `[sigh]` and so on; `V5_FACE_TAGS` and `V5_EMOJI_TAGS` in `voice_emotion.py`).
-Since v5 reads untagged text flatly, `[friendly, explanatory]` is added even when method A is off or there is no face. The strength setting is not used.
+**Irodori v5 PDD** (`irodori-tts-v5-pdd4` / `pdd2`) does not read emoji, so method A's faces become an English tag at the start of the sentence (joy → `[cheerful and friendly]`, fun → `[cheerful and energetic]`, surprised → `[amazed]`, sorrow → `[disappointed]`, angry → `[annoyed]`, neutral → `[friendly, conversational]`) and method B's emoji become tags in place (🤭 → `[giggle]`, ⏸️ → `[pause]`, 😮‍💨 → `[sigh]` and so on; `V5_FACE_TAGS` and `V5_EMOJI_TAGS` in `voice_emotion.py`).
+Since v5 reads untagged text flatly, `[friendly, conversational]` is added even when method A is off or there is no face. The strength setting is not used.
 
 ### Method A: expression tag to emoji (on by default)
 
