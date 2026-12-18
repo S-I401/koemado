@@ -165,6 +165,7 @@ The old faster-whisper (Whisper small, CPU) stays as a fallback for PCs where Vu
   The official `install.ps1` is not used because it edits PATH.
   The zip is unpacked only when its SHA-256 matches **both** the release's `SHA256SUMS` and the value pinned in `stt_engine.py`.
   The recognition model (GGUF) is fetched with `hf download` into `models\stt\` at a pinned commit and its SHA-256 is verified too (on a mismatch the file is deleted).
+- Update: GitHub Actions (`.github/workflows/speechcpp-update.yml`) checks for a new speech.cpp release every day and raises the pinned version automatically when the CPU checks pass (see "speech.cpp の自動更新" in [CONTRIBUTING.md](CONTRIBUTING.md)). A PC gets it when `setup.bat` is run again.
 - Start: the supervisor runs `speech serve <model> --host 127.0.0.1 --port <STT port> --device <GPU or CPU> --language ja` without a console window.
   Readiness is checked with `/v1/models`.
   Its output goes to the log of the admin console (`logs\stt.log`).

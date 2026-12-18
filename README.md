@@ -203,6 +203,7 @@ CPU でも動きます。\
   公式の `install.ps1` は PATH を書き換えるので使いません。\
   zip は、リリースの `SHA256SUMS` と、`stt_engine.py` に固定した SHA-256 の**両方に一致したとき**だけ展開します。\
   認識モデルの GGUF は `hf download` で `models\stt\` に取得し、固定したコミットの SHA-256 も検証します（一致しなければ削除してやり直します）。
+- 更新: speech.cpp の新しい版は、GitHub Actions（`.github/workflows/speechcpp-update.yml`）が毎日確かめ、CPU での動作確認が通れば自動で上げます（[CONTRIBUTING.md](CONTRIBUTING.md) の「speech.cpp の自動更新」）。使う人の PC には、`setup.bat` をもう一度実行したときに入ります。
 - 起動: 管理プロセスが `speech serve <モデル> --host 127.0.0.1 --port <STT のポート> --device <GPU か CPU> --language ja` をウィンドウなしで起動します。\
   準備ができたかは `/v1/models` で見ます。\
   出力は管理画面のログ（`logs\stt.log`）に流れます。\
