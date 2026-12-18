@@ -71,11 +71,11 @@ jobs:
       - name: 改行コードを変えずに取り出す
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -141,7 +141,7 @@ jobs:
       - name: 試験に使うモデルを、キャッシュから戻す
         id: cache
         if: steps.decide.outputs.test == 'true'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/koemado-ci/models
           key: ${{ steps.key.outputs.key }}
@@ -155,14 +155,14 @@ jobs:
       - name: 試験に使うモデルを、キャッシュに入れる
         if: always() && steps.decide.outputs.test == 'true' && steps.cache.outputs.cache-hit != 'true'
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/koemado-ci/models
           key: ${{ steps.key.outputs.key }}
 
       - name: 合成した音声とログを残す
         if: always() && steps.decide.outputs.test == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: speechcpp-check
           path: |
@@ -198,11 +198,11 @@ jobs:
       - name: 改行コードを変えずに取り出す
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -217,7 +217,7 @@ jobs:
             echo "書き換えたファイルが想定と違います"; exit 1
           fi
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: speechcpp-check
           path: ${{ runner.temp }}/check
@@ -279,7 +279,7 @@ jobs:
     permissions:
       issues: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: speechcpp-check
