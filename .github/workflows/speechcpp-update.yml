@@ -1,0 +1,220 @@
+# speech.cpp（nyosegawa/speech.cpp）の新しい版が出たら、koemado の固定した版を上げて、CPU で動作を確かめてからマージする。
+#
+# 毎日 1 回（と、手で Run workflow を押したとき）、最新のリリースを見る。固定している版（stt_engine.SPEECHCPP）より新しければ:
+#   1. zip を SHA256SUMS で確かめて展開し、版・URL・SHA-256・サイズの表記を書き換える（tools/speechcpp_update.py bump）
+#   2. koemado の使い方のまま動くかを CPU で確かめる（tools/speechcpp_update.py check。GitHub のランナーには GPU が無い）
+#      固定しているモデルがカタログと同じか、Irodori v5 PDD と既定の v4.1 で合成できるか、合成した音声を haas-ja で聞き取れるか
+#   3. 通れば PR を作ってマージする。落ちたらマージせず、Issue で知らせる（同じ版の Issue が開いている間は、毎日の実行では試し直さない）
+# 新しいモデルへの対応はしない（増えたモデルは PR に書くだけ）。合成した音声とログは、実行結果の artifact に残る。
+#
+# speech.cpp の使い方に関わるファイルを変える PR と、Run workflow で「今の版で確かめるだけ」を選んだときは、
+# 固定している版のまま 2 だけを行う（PR も Issue も作らない）。
+name: speech.cpp の自動更新
+
+on:
+  schedule:
+    - cron: "23 21 * * *"          # 毎日 6:23（日本時間）
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "試す版（例: 0.20.0。空なら最新のリリース）"
+        required: false
+        default: ""
+      merge:
+        description: "確認が通ったら PR をマージする"
+        type: boolean
+        default: true
+      current:
+        description: "新しい版を探さず、今の版で確かめるだけ"
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - stt_engine.py
+      - tts_engine.py
+      - voice_emotion.py
+      - tools/speechcpp_update.py
+      - .github/workflows/speechcpp-update.yml
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: speechcpp-update-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.repository == 'S-I401/koemado'      # フォークでは動かさない
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONUTF8: "1"
+      # current: 今の版で確かめるだけ（PR の確認・手での確認）。update: 新しい版を探して、あれば上げる
+      MODE: ${{ (github.event_name == 'pull_request' || inputs.current) && 'current' || 'update' }}
+    steps:
+      - name: 改行コードを変えずに取り出す
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 新しい版があれば、展開して版の表記を書き換える（current では今の版を展開する）
+        id: bump
+        env:
+          WANT: ${{ inputs.version }}
+        run: |
+          if [ "$MODE" = "current" ]; then
+            python -I tools/speechcpp_update.py bump --root "$RUNNER_TEMP/koemado-ci" --current
+          else
+            python -I tools/speechcpp_update.py bump --root "$RUNNER_TEMP/koemado-ci" --version "$WANT"
+          fi
+
+      - name: 確かめるか（同じ版の PR・Issue が開いていれば、毎日の実行では飛ばす）
+        id: decide
+        env:
+          VER: ${{ steps.bump.outputs.version }}
+          UPDATED: ${{ steps.bump.outputs.updated }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          test=false
+          if [ "$MODE" = "current" ]; then
+            test=true
+          elif [ "$UPDATED" = "true" ]; then
+            test=true
+            open_pr=$(gh pr list --state open --json title \
+              --jq "[.[] | select(.title == \"speech.cpp を v$VER に上げる（自動更新）\")] | length")
+            if [ "$open_pr" != "0" ]; then test=false; fi
+            if [ "$EVENT" = "schedule" ]; then
+              open_issue=$(gh issue list --state open --json title \
+                --jq "[.[] | select(.title == \"speech.cpp の自動更新が止まりました（v$VER）\")] | length")
+              if [ "$open_issue" != "0" ]; then test=false; fi
+            fi
+          fi
+          echo "test=$test" >> "$GITHUB_OUTPUT"
+          echo "確かめる: $test（モード $MODE、新しい版 $UPDATED、版 v$VER）"
+
+      - name: 試験に使うモデルのキャッシュのキー
+        id: key
+        if: steps.decide.outputs.test == 'true'
+        run: python -I tools/speechcpp_update.py models-key
+
+      - name: 試験に使うモデルを、キャッシュから戻す
+        id: cache
+        if: steps.decide.outputs.test == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/koemado-ci/models
+          key: ${{ steps.key.outputs.key }}
+
+      - name: CPU で動作を確かめる
+        id: check
+        if: steps.decide.outputs.test == 'true'
+        continue-on-error: true
+        run: python -I tools/speechcpp_update.py check --root "$RUNNER_TEMP/koemado-ci" --report "$RUNNER_TEMP/koemado-ci/report.md"
+
+      - name: 試験に使うモデルを、キャッシュに入れる
+        if: always() && steps.decide.outputs.test == 'true' && steps.cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/koemado-ci/models
+          key: ${{ steps.key.outputs.key }}
+
+      - name: 合成した音声とログを残す
+        if: always() && steps.decide.outputs.test == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: speechcpp-v${{ steps.bump.outputs.version }}-check
+          path: |
+            ${{ runner.temp }}/koemado-ci/report.md
+            ${{ runner.temp }}/koemado-ci/release.json
+            ${{ runner.temp }}/koemado-ci/logs/
+            ${{ runner.temp }}/koemado-ci/out/
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: 結果を実行の概要に書く
+        if: always() && steps.decide.outputs.test == 'true'
+        run: |
+          tmp=$(cygpath -u "$RUNNER_TEMP")
+          if [ -f "$tmp/koemado-ci/report.md" ]; then cat "$tmp/koemado-ci/report.md" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: PR を作ってマージする
+        if: env.MODE == 'update' && steps.check.outcome == 'success'
+        env:
+          VER: ${{ steps.bump.outputs.version }}
+          OLD: ${{ steps.bump.outputs.old_version }}
+          MERGE: ${{ github.event_name == 'schedule' || inputs.merge }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          tmp=$(cygpath -u "$RUNNER_TEMP")
+          branch="auto/speechcpp-v$VER-$GITHUB_RUN_ID"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add stt_engine.py tts_engine.py README.md README.en.md
+          git commit -m "speech.cpp を v$OLD から v$VER に上げる（自動更新）"
+          git push origin "$branch"
+          body="$tmp/pr_body.md"
+          {
+            echo "## 変更内容"
+            echo
+            echo "speech.cpp の新しいリリース [v$VER](https://github.com/nyosegawa/speech.cpp/releases/tag/v$VER) が出たので、固定している版を v$OLD から上げます（[自動更新の実行結果]($RUN_URL)）。"
+            echo "zip は SHA256SUMS で確かめ、版・URL・SHA-256・サイズの表記（stt_engine.py・tts_engine.py・README）だけを書き換えました。"
+            echo "使う人の PC には、\`setup.bat\` をもう一度実行したときに入ります。"
+            echo
+            echo "## 確認したこと"
+            echo
+            echo "GitHub Actions の Windows のランナー（GPU なし）で、CPU で確かめました。合成した音声は、実行結果の artifact から聞けます。"
+            echo
+            cat "$tmp/koemado-ci/report.md"
+            echo
+            echo "🤖 GitHub Actions（.github/workflows/speechcpp-update.yml）が作りました"
+          } > "$body"
+          url=$(gh pr create --base main --head "$branch" --title "speech.cpp を v$VER に上げる（自動更新）" --body-file "$body")
+          echo "PR: $url"
+          if [ "$MERGE" = "true" ]; then
+            gh pr merge "$url" --merge
+          else
+            echo "マージしない指定なので、PR を作るだけにしました"
+          fi
+
+      - name: 止まったことを Issue で知らせる
+        if: always() && env.MODE == 'update' && (failure() || steps.check.outcome == 'failure')
+        env:
+          VER: ${{ steps.bump.outputs.version }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          tmp=$(cygpath -u "$RUNNER_TEMP")
+          title="speech.cpp の自動更新が止まりました（v${VER:-?}）"
+          body="$tmp/issue_body.md"
+          {
+            echo "speech.cpp v${VER:-?} への自動更新を、マージせずに止めました。[実行結果]($RUN_URL) のログと artifact（合成した音声・サーバーのログ）を見て、手で直してください。"
+            echo "直したら、この Issue を閉じてください（開いている間は、同じ版を毎日の実行で試し直しません。手で Run workflow を押せば試し直します）。"
+            echo
+            if [ -f "$tmp/koemado-ci/report.md" ]; then
+              cat "$tmp/koemado-ci/report.md"
+            else
+              echo "動作の確認の前（版を調べる・zip を確かめる・表記を書き換える）か、PR を作る所で止まりました。ログを見てください。"
+            fi
+          } > "$body"
+          num=$(gh issue list --state open --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --body-file "$body"
+          else
+            gh issue create --title "$title" --body-file "$body"
+          fi
+
+      - name: 確認が落ちたら、この実行を失敗にする
+        if: steps.check.outcome == 'failure'
+        run: exit 1

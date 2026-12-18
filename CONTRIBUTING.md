@@ -17,6 +17,24 @@ GitHub の設定では main を保護していません。\
 6. オーナー（S-I401）が確認してマージします。\
    マージ後、ブランチは削除して構いません
 
+## speech.cpp の自動更新
+
+speech.cpp（`nyosegawa/speech.cpp`）の版は、GitHub Actions の「speech.cpp の自動更新」（`.github/workflows/speechcpp-update.yml`）が上げます。\
+毎日 1 回、新しいリリースが出ていれば、次の順に進みます。
+
+1. zip を `SHA256SUMS` で確かめ、`stt_engine.py`・`tts_engine.py`・README の版・URL・SHA-256・サイズの表記を書き換える
+2. Windows のランナー（GPU なし）の CPU で、koemado の使い方のまま動くかを確かめる（`tools/speechcpp_update.py check`）。\
+   確かめるのは、固定しているモデルがカタログと同じか、Irodori v5 PDD と既定の v4.1 で合成できるか、合成した音声を haas-ja で聞き取れるか
+3. 通れば、ボット（github-actions）が PR を作って**そのままマージ**する（オーナーの確認を待たない、ただ 1 つの例外です）
+
+落ちたときはマージせず、「speech.cpp の自動更新が止まりました（v…）」という Issue を作ります。実行結果のログと artifact（合成した音声・サーバーのログ）を見て、手で直してから Issue を閉じてください。\
+新しいモデルへの対応（表に足す・送る項目を合わせる）は自動では行いません。カタログに増えたモデルは、PR の本文に書かれます。\
+GPU（Vulkan）での動作は確かめていないので、気になる版は実機で試してください。
+
+`stt_engine.py`・`tts_engine.py`・`voice_emotion.py` などを変える PR でも、同じ確認を今の版で行います（PR は作りません）。\
+手で確かめるときは、Actions の「speech.cpp の自動更新」→ Run workflow を押します（版の指定、マージしない指定、今の版で確かめるだけ、を選べます）。\
+GitHub は、60 日間コミットのない公開リポジトリの定期実行を止めます。止まったら Actions の画面から有効にし直してください。
+
 ## 不具合の報告
 
 Issue の「不具合報告」テンプレートを使ってください。\
