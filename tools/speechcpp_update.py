@@ -12,7 +12,7 @@
 
 新しいモデルへの対応（表に足す・送る項目を合わせる）はしない。前の版のカタログから増えたモデルは、報告に書くだけ。
 
-  python -I tools/speechcpp_update.py bump --root <作業フォルダ> [--version 0.20.0 | --current]
+  python -I tools/speechcpp_update.py bump --root <作業フォルダ> [--version 0.20.0 | --current] [--rewrite-only]
   python -I tools/speechcpp_update.py check --root <作業フォルダ> --report report.md
   python -I tools/speechcpp_update.py models-key        （試験に使うモデルのキャッシュのキー）
 """
@@ -47,7 +47,8 @@ UA = {"User-Agent": "koemado-speechcpp-update"}
 
 # 合成と聞き取りの試験。数字や読みの揺れる言葉を避けた文（CER は記号と空白を除いて比べる）
 TEST_TEXT = "これは音声合成の動作を確かめるための短い文章です。"
-CER_MAX = 0.2
+CER_MAX = 0.2                 # 元の文にいちばん近い部分の CER（元の文が読めているか）
+CER_TOTAL_MAX = 0.5           # 全体の CER（前後に余計な言葉が付きすぎていないか。CPU の違いによる揺れを見て決め直す）
 TTS_TEST_MODELS = ["irodori-tts-v5-pdd4", tts_engine.DEFAULT_MODEL]
 STT_TEST_MODEL = "haas-ja"
 CI_VOICE = "ci_voice"
@@ -105,8 +106,9 @@ def parse_sums(text: str) -> dict:
     return {line.split()[-1].lstrip("*"): line.split()[0].lower() for line in text.splitlines() if len(line.split()) >= 2}
 
 
-def fetch_release(version: str, dest_dir: Path, work: Path, pinned_sha: str | None = None) -> dict:
-    """リリースの Windows 版 zip を取得し、SHA256SUMS（と、あれば固定した値）で確かめてから dest_dir に展開する"""
+def fetch_release(version: str, dest_dir: Path | None, work: Path, pinned_sha: str | None = None) -> dict:
+    """リリースの Windows 版 zip を取得し、SHA256SUMS（と、あれば固定した値）で確かめてから dest_dir に展開する。
+    dest_dir が None なら展開しない（ファイルの一覧と大きさは zip の目次から読む。中のプログラムは動かさない）"""
     asset, url, sums_url = release_urls(version)
     sums = parse_sums(http_get(sums_url).decode("utf-8", "replace"))
     if asset not in sums:
@@ -116,15 +118,16 @@ def fetch_release(version: str, dest_dir: Path, work: Path, pinned_sha: str | No
     actual = sha256_file(zpath)
     if actual != sums[asset] or (pinned_sha and actual != pinned_sha):
         raise SystemExit(f"{asset} の SHA-256 が一致しません。取得: {actual} / SHA256SUMS: {sums[asset]} / 固定: {pinned_sha}")
-    shutil.rmtree(dest_dir, ignore_errors=True)
     with zipfile.ZipFile(zpath) as z:
-        z.extractall(dest_dir)
-    if not (dest_dir / "speech.exe").is_file():
-        raise SystemExit(f"{asset} を展開しても speech.exe がありません。")
-    files = sorted(p for p in dest_dir.rglob("*") if p.is_file())
+        entries = sorted((i for i in z.infolist() if not i.is_dir()), key=lambda i: i.filename)
+        if "speech.exe" not in {i.filename for i in entries}:
+            raise SystemExit(f"{asset} の中に speech.exe がありません（配布の形が変わった可能性があります）。")
+        if dest_dir is not None:
+            shutil.rmtree(dest_dir, ignore_errors=True)
+            z.extractall(dest_dir)
     info = {"version": version, "asset": asset, "url": url, "sums_url": sums_url, "sha256": actual,
-            "size_bytes": zpath.stat().st_size, "files": [p.relative_to(dest_dir).as_posix() for p in files],
-            "disk_total": sum(p.stat().st_size for p in files)}
+            "size_bytes": zpath.stat().st_size, "files": [i.filename for i in entries],
+            "disk_total": sum(i.file_size for i in entries)}
     zpath.unlink()
     return info
 
@@ -248,6 +251,14 @@ def cmd_bump(a) -> int:
         return 0
     work = root / ".work"
     work.mkdir(exist_ok=True)
+    if a.rewrite_only:
+        # マージする側（書き込みの権限がある）: zip を確かめて表記を書き換えるだけ。speech.exe は動かさない
+        info = fetch_release(want, None, work)
+        shutil.rmtree(work, ignore_errors=True)
+        rewrite_repo(old, info, REPO_ROOT)
+        print(f"v{old['version']} → v{want} に書き換えました（{len(info['files'])} ファイル、{info['disk_total']:,} バイト）")
+        gh_output(updated="true")
+        return 0
     print(f"v{old['version']} → v{want}")
     prev = fetch_release(old["version"], work / "speechcpp-old", work, pinned_sha=old["sha256"])
     (root / "catalog_old.json").write_text(json.dumps(catalog(work / "speechcpp-old" / "speech.exe"), ensure_ascii=False), encoding="utf-8")
@@ -449,6 +460,19 @@ def cmd_check(a) -> int:
         mark = (stt_engine.speech_dir(root) / ".setup_ok")
         rep.add("koemado から見て導入済みの版", stt_engine.speechcpp_current(root), f".setup_ok = {mark.read_text().strip()[:16] if mark.is_file() else 'なし'}…")
         check_catalog(catalog(exe), rep)
+        # 自動更新で固定の版が上がっても、コードだけ更新した PC（.setup_ok が前の版）で、min_speechcpp を満たすモデルを止めないこと
+        keep = mark.read_bytes() if mark.is_file() else None
+        try:
+            mark.write_text("0" * 64)
+            need = [k for k, m in tts_engine.TTS_MODELS.items() if m.get("min_speechcpp")]
+            blocked = [k for k in need if not tts_engine.speechcpp_new_enough(root, k)[0]]
+            rep.add("前の版の .setup_ok でも、版の条件を満たすモデルを止めない", not blocked,
+                    f"止めてしまう: {'、'.join(blocked)}" if blocked else f"{'、'.join(need) or '対象なし'}")
+        finally:
+            if keep is None:
+                mark.unlink(missing_ok=True)
+            else:
+                mark.write_bytes(keep)
         new_models_note(root, rep)
         devs, why = stt_engine.devices(root, force=True)
         rep.add("speech devices", bool(devs) and any(d.get("kind") == "cpu" for d in devs),
@@ -521,8 +545,8 @@ def cmd_check(a) -> int:
         form = {"language": "ja", **stt_engine.hint_form(stt_engine.MODELS[STT_TEST_MODEL], "ミオ", "")}
         for name, data in wavs:
             text = json.loads(s.post_form("/v1/audio/transcriptions", form, data)).get("text", "")
-            e = cer(TEST_TEXT, text, within=True)
-            rep.add(f"聞き取り: {name}", e <= CER_MAX, f"元の文の部分の CER {e:.1%}（全体 {cer(TEST_TEXT, text):.1%}）「{text}」")
+            e, whole = cer(TEST_TEXT, text, within=True), cer(TEST_TEXT, text)
+            rep.add(f"聞き取り: {name}", e <= CER_MAX and whole <= CER_TOTAL_MAX, f"元の文の部分の CER {e:.1%}、全体 {whole:.1%}「{text}」")
         s.stop()
     except Exception as e:  # noqa: BLE001
         rep.add("途中で止まりました", False, f"{type(e).__name__}: {e}")
@@ -530,7 +554,7 @@ def cmd_check(a) -> int:
         for s in servers:
             s.stop()
     rep.notes.append(f"試験の文: 「{TEST_TEXT}」（表情は joy）。聞き取りは、記号と空白を除き、聞き取った文のうち元の文にいちばん近い部分の"
-                     f" CER が {CER_MAX:.0%} 以下なら合格（前後に付いた余計な言葉は、全体の CER に出る）。"
+                     f" CER が {CER_MAX:.0%} 以下、全体の CER が {CER_TOTAL_MAX:.0%} 以下なら合格。"
                      "GPU（Vulkan）では試していません（CI に GPU が無いため）。")
     md = rep.markdown(title)
     if a.report:
@@ -555,6 +579,7 @@ def main() -> int:
     b.add_argument("--root", required=True, help="作業フォルダ（koemado と同じ並び。stt/speechcpp・models を置く）")
     b.add_argument("--version", default="", help="試す版（例: 0.20.0。省くと最新のリリース）")
     b.add_argument("--current", action="store_true", help="新しい版を探さず、固定している版を展開するだけ（check の準備）")
+    b.add_argument("--rewrite-only", action="store_true", help="展開も実行もせず、zip を確かめて表記を書き換えるだけ（マージする側）")
     c = sub.add_parser("check", help="作業フォルダの speech.cpp で、koemado の使い方のまま動くかを CPU で確かめる")
     c.add_argument("--root", required=True)
     c.add_argument("--report", default="", help="結果（Markdown）を書くファイル")

@@ -246,12 +246,38 @@ def pick_gpu(devs: list[dict], gpu_name: str = "") -> dict | None:
 
 def speechcpp_current(root) -> bool:
     """導入済みの speech.cpp が、この版（SPEECHCPP）か。setup.bat は展開のあとで .setup_ok に zip の SHA-256 を書く。
-    古い版のまま（コードだけ更新して setup.bat を再実行していない PC）だと、新しい版で足されたモデル（Irodori v5 PDD など）は動かない"""
+    setup.bat が入れ替えるかどうかの判定に使う。モデルが動くかは、版の数字で見る（speechcpp_installed_version と tts_engine.speechcpp_new_enough）。
+    固定の版は自動更新でよく上がるので、「固定の版と同じ」をモデルの条件にすると、動く版が入っている PC でも止めてしまう"""
     mark = speech_dir(root) / ".setup_ok"
     try:
         return speechcpp_installed(root) and mark.read_text().strip() == SPEECHCPP["sha256"]
     except OSError:
         return False
+
+
+_version_cache: dict = {}
+
+
+def speechcpp_installed_version(root) -> tuple | None:
+    """導入済みの speech.exe の版（例: (0, 19, 0)）。`speech --version` の「speech.cpp 0.19.0, C API 4.7」から読む。
+    読めなければ None。exe の大きさと更新時刻が同じなら、前に読んだ値を使う"""
+    exe = speech_exe(root)
+    try:
+        st = exe.stat()
+    except OSError:
+        return None
+    key = (str(exe), st.st_size, st.st_mtime_ns)
+    if key not in _version_cache:
+        ver = None
+        try:
+            r = subprocess.run([str(exe), "--version"], capture_output=True, text=True, timeout=30, errors="replace",
+                               stdin=subprocess.DEVNULL, creationflags=CREATE_NO_WINDOW, cwd=str(exe.parent))
+            m = re.search(r"speech\.cpp (\d+)\.(\d+)\.(\d+)", r.stdout)
+            ver = tuple(int(x) for x in m.groups()) if m else None
+        except (OSError, subprocess.SubprocessError):
+            ver = None
+        _version_cache[key] = ver
+    return _version_cache[key]
 
 
 def speechcpp_usable(root) -> tuple[bool, str]:

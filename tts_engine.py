@@ -10,7 +10,7 @@ setup.py / ctl.py / supervisor.py / 設定画面 / app/run.py が共有する。
 設定（config/settings.json の "tts"）の engine は "auto" が既定: Python 版が導入済みなら Python 版、未導入なら speech.cpp（使えるとき）。
 speechcpp を選んだときに使えない（vulkan-1.dll が無い・speech.exe や GGUF が未導入）なら Python 版（導入済みなら）。
 Qwen3-TTS・Irodori-TTS v4 Large・v5 PDD は speech.cpp でしか動かない（speechcpp_only）ので、engine が auto でも speech.cpp で動かす。
-min_speechcpp のあるモデル（v5 PDD は v0.19.0 以降）は、導入済みの speech.cpp が古い（setup.bat を再実行していない）と動かさない。
+min_speechcpp のあるモデル（v5 PDD は v0.19.0 以降）は、導入済みの speech.exe の版がそれより古い（setup.bat を再実行していない）と動かさない。
 声には 2 種類ある（voice_kind）:
   reference  参照音声（tts/voices/ の wav と *.voice.gguf）。speech.cpp には起動時に --add-voice で渡す。起動後に増やした声は、TTS の再起動で使える
   speakers   モデルが持つ名前つきの話者（Qwen3-TTS の 9 人）。参照音声での声の複製はできない（--add-voice もしない）
@@ -169,11 +169,17 @@ def model_present(root, key: str, typ: str | None = None) -> bool:
 
 def speechcpp_new_enough(root, key: str) -> tuple[bool, str]:
     """そのモデルを、導入済みの speech.cpp で動かせるか（min_speechcpp のあるモデルだけ確かめる）。
-    コードだけ更新して setup.bat を再実行していない PC は、speech.cpp が古いままなので、新しい版で足されたモデルは起動に失敗する"""
+    コードだけ更新して setup.bat を再実行していない PC は、speech.cpp が古いままなので、新しい版で足されたモデルは起動に失敗する。
+    比べるのは導入済みの speech.exe の版（--version）と min_speechcpp。固定の版（SPEECHCPP）とは比べない（自動更新で上がっても、
+    min_speechcpp 以上が入っていれば動くので止めない）"""
     need = TTS_MODELS[key].get("min_speechcpp")
-    if not need or stt_engine.speechcpp_current(root):
+    if not need:
         return True, ""
-    return False, (f"{TTS_MODELS[key]['short']} は speech.cpp v{need} 以降で動きます。導入済みの speech.cpp が古いので、"
+    have = stt_engine.speechcpp_installed_version(root)
+    if have and have >= tuple(int(x) for x in need.split(".")):
+        return True, ""
+    now = f"v{'.'.join(map(str, have))}" if have else "読めない版"
+    return False, (f"{TTS_MODELS[key]['short']} は speech.cpp v{need} 以降で動きます。導入済みの speech.cpp が古い（{now}）ので、"
                    f"setup.bat をもう一度実行して speech.cpp を v{stt_engine.SPEECHCPP['version']} にしてください。")
 
 
