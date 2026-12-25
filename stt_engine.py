@@ -29,19 +29,19 @@ ENV_NO_VULKAN = "KOEMADO_SIMULATE_NO_VULKAN"
 
 # ---- speech.cpp（動作確認した版。公式の install.ps1 は PATH を変えるので使わない）----
 SPEECHCPP = {
-    "version": "0.20.0",
-    "asset": "speech-0.20.0-windows-x64-vulkan.zip",
-    "url": "https://github.com/nyosegawa/speech.cpp/releases/download/v0.20.0/speech-0.20.0-windows-x64-vulkan.zip",
-    "sums_url": "https://github.com/nyosegawa/speech.cpp/releases/download/v0.20.0/SHA256SUMS",
+    "version": "0.20.1",
+    "asset": "speech-0.20.1-windows-x64-vulkan.zip",
+    "url": "https://github.com/nyosegawa/speech.cpp/releases/download/v0.20.1/speech-0.20.1-windows-x64-vulkan.zip",
+    "sums_url": "https://github.com/nyosegawa/speech.cpp/releases/download/v0.20.1/SHA256SUMS",
     # リリースの SHA256SUMS と同じ値（コードにも固定する。SHA256SUMS の改ざんにも気づけるように、両方を照合する）
-    "sha256": "cf375bfb105aa46ec982c041cd03826d7ff8aff98e31d2cc5cb103bafa3f30c2",
-    "size_bytes": 21198547,
-    "disk_bytes": 59 * 1024 * 1024,        # 展開後（speech.dll・speech.exe・speech.h・speech.lib と、ggml-*.dll の 12 個。16 ファイル、61,792,510 バイト）の実測
+    "sha256": "a90f76ba7594bdb220557a745602df0082bc1742bcba5fee61fd108233b4ffc9",
+    "size_bytes": 21354414,
+    "disk_bytes": 60 * 1024 * 1024,        # 展開後（speech.dll・speech.exe・speech.h・speech.lib と、ggml-*.dll の 12 個。16 ファイル、62,162,126 バイト）の実測
     "license": "MIT",
     "home": "https://github.com/nyosegawa/speech.cpp",
 }
 
-# ---- 認識モデル（speech.cpp の v0.20.0 のカタログと同じ。Q8_0。revision / sha256 は speech models --json の値）----
+# ---- 認識モデル（speech.cpp の v0.20.1 のカタログと同じ。Q8_0。revision / sha256 は speech models --json の値）----
 # id: speech serve の /v1/models が返す id（カタログの名前とは違い、GGUF が持つモデル名 general.name）。
 # cer: 既定は Common Voice 8.0 日本語の test（4,483 発話）の CER（speech.cpp の docs による。Q8_0）。haas-ja は、Common Voice 26.0 で学習していて
 #   CV8 の数字が公表されていないので、FLEURS 日本語 test（650 発話）の値を、データセット名つきで入れている（CV8 の値と並べて比べないこと）。
